@@ -6,14 +6,16 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(6000);
-  const me = { id: "fixture", nickname: "admin", teacher: false };
+  const me = { id: "fixture", nickname: "어드민 학생", teacher: false };
+  const tutor = { id: "teacher", nickname: "어드민 선생님", teacher: true };
+  let active = me;
   const pair = {
-    tutor: me.id,
+    tutor: tutor.id,
     pupil: me.id,
     id: "self",
     accepted_at: new Date().toISOString(),
   };
-  const data = { members: [me], requests: [], posts: [], pairs: [] };
+  const data = { members: [me, tutor], requests: [], posts: [], pairs: [] };
   await page.route("**/auth/v1/token**", (r) =>
     r.fulfill({
       json: {
@@ -27,19 +29,44 @@ try {
   await page.route("**/rest/v1/**", (r) => {
     const req = r.request(),
       key = new URL(req.url()).pathname.split("/").pop();
-    if (key === "studio_mode") {
+    if (key === "operator_profile") {
       const { as_teacher } = req.postDataJSON();
-      if (typeof as_teacher === "boolean") me.teacher = as_teacher;
-      return r.fulfill({ json: true });
+      if (typeof as_teacher === "boolean") active = as_teacher ? tutor : me;
+      return r.fulfill({
+        json: { ...active, canSwitch: true, instructor: tutor.id },
+      });
     }
-    if (key === "practice_self_connection") {
-      const { action } = req.postDataJSON();
-      if (action === "request") data.requests = [pair];
-      if (action === "accept") {
-        data.requests = [];
-        data.pairs = [pair];
-      }
+    if (key === "requests" && req.method() === "POST") {
+      assert.deepEqual(req.postDataJSON(), { tutor: tutor.id, pupil: me.id });
+      data.requests = [pair];
       return r.fulfill({ status: 204 });
+    }
+    if (key === "accept_student") {
+      assert.equal(req.postDataJSON().student, me.id);
+      data.requests = [];
+      data.pairs = [pair];
+      return r.fulfill({ status: 204 });
+    }
+    if (key === "post_action") {
+      const { action, item } = req.postDataJSON();
+      assert.equal(action, "seen");
+      const post = data.posts.find((p) => p.id === item);
+      assert.notEqual(post.author, active.id);
+      post.seen = true;
+      return r.fulfill({ status: 204 });
+    }
+    if (key === "compose") {
+      const { memo, reply, channel } = req.postDataJSON();
+      const post = {
+        id: "feedback",
+        author: active.id,
+        parent: reply,
+        room: channel,
+        body: memo,
+        created: new Date().toISOString(),
+      };
+      data.posts.unshift(post);
+      return r.fulfill({ json: post });
     }
     return r.fulfill({ json: data[key] });
   });
@@ -88,12 +115,20 @@ try {
     await page.screenshot({ path: "/tmp/class" + width + ".png" });
   }
   await page.locator(".item").click();
+  assert.equal(await page.getByLabel("녹음 삭제").count(), 0);
   await click("피드백 작성");
-  await page.locator("textarea").waitFor();
-  await click("취소");
+  await page.locator("textarea").fill("호흡 점검");
+  await click("공유하기");
+  await page.getByLabel("피드백 삭제").waitFor();
+  assert.equal(data.posts.find((p) => p.id === "practice").seen, true);
   await click("학생 모드로 전환");
-  await click("어드민 선생님");
-  await page.getByText("연결 해제").waitFor();
+  await page.locator(".item .track-icon i").waitFor();
+  await page.locator(".item").click();
+  await page.getByText("호흡 점검").waitFor();
+  await page.getByLabel("녹음 삭제").waitFor();
+  assert.equal(await page.getByLabel("피드백 삭제").count(), 0);
+  await page.locator(".item .track-icon i").waitFor({ state: "detached" });
+  assert.equal(data.posts.find((p) => p.id === "feedback").seen, true);
   console.log("Admin self-connection UI passed");
 } finally {
   await browser.close();

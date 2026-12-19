@@ -30,6 +30,14 @@ function App() {
       const { id, user_metadata: m } = s.user;
       setTimeout(async () => {
         try {
+          if (s.user.email === adminLogin) {
+            const { data: active, error } = await db.rpc("operator_profile");
+            if (error || !active)
+              throw error ?? Error("프로필을 불러올 수 없습니다.");
+            if ((await db.auth.getSession()).data.session?.user.id === id)
+              set(active);
+            return;
+          }
           const r = await db
             .from("members")
             .select()
@@ -53,11 +61,8 @@ function App() {
                 saveCode(issued.data);
             }
           }
-          const canSwitch =
-            s.user.email === adminLogin &&
-            (await db.rpc("studio_mode")).data === true;
           if ((await db.auth.getSession()).data.session?.user.id === id)
-            set({ ...profile, canSwitch });
+            set(profile);
         } catch (e) {
           fail(message(e));
         }
@@ -78,7 +83,7 @@ function App() {
     <Studio
       key={user.id + String(user.teacher)}
       me={user}
-      onMode={(teacher) => set({ ...user, teacher })}
+      onMode={set}
       initialCode={code}
     />
   ) : user === undefined ? (

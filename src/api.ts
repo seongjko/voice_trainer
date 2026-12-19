@@ -4,6 +4,7 @@ const url = import.meta.env.VITE_SUPABASE_URL,
 export const db = createClient(url, key);
 export type Member = {
   canSwitch?: boolean;
+  instructor?: string;
   id: string;
   nickname: string;
   teacher: boolean;

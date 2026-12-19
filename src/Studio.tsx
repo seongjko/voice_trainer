@@ -51,7 +51,7 @@ export default function Studio({
 }: {
   me: Member;
   initialCode: string;
-  onMode: (teacher: boolean) => void;
+  onMode: (profile: Member) => void;
 }) {
   const [people, members] = useState<Member[]>([me]),
     [connections, pairs] = useState<Room[]>([]),
@@ -91,8 +91,6 @@ export default function Studio({
     .filter((p) => p.parent === pid && (home || p.room === room.id))
     .reverse();
   const teachers = people.filter((p) => p.teacher && p.id !== me.id);
-  if (me.canSwitch && !me.teacher)
-    teachers.unshift({ ...me, nickname: "어드민", teacher: true });
   const viewers = (p: Post) =>
     connections.filter(
       (r) =>
@@ -100,12 +98,7 @@ export default function Studio({
         Date.parse(r.accepted_at) <= Date.parse(p.created),
     );
   const name = (id: string) => people.find((x) => x.id === id)?.nickname;
-  const peer = (r: Room) =>
-    r.tutor === r.pupil && me.canSwitch
-      ? me.teacher
-        ? "어드민 학생"
-        : "어드민 선생님"
-      : name(me.teacher ? r.pupil : r.tutor);
+  const peer = (r: Room) => name(me.teacher ? r.pupil : r.tutor);
   const answered = new Set(
     posts
       .filter((p) => p.parent && p.author === me.id && p.room !== me.id)
@@ -130,9 +123,14 @@ export default function Studio({
     if (m.error || r.error || p.error) throw m.error || r.error || p.error;
     if (pending.error) throw pending.error;
     setRequests(pending.data!.filter(inMode));
-    const self = m.data!.find((person) => person.id === me.id);
-    if (me.canSwitch && self && self.teacher !== me.teacher && !edit)
-      onMode(self.teacher);
+    if (
+      me.canSwitch &&
+      !m.data!.some((person) => person.id === me.id) &&
+      !edit
+    ) {
+      onMode(await rpc("operator_profile"));
+      return;
+    }
     members(m.data!);
     pairs(r.data!);
     list(p.data!);
@@ -313,8 +311,9 @@ export default function Studio({
               onClick={() => {
                 wait(true);
                 void run(async () => {
-                  await rpc("studio_mode", { as_teacher: !me.teacher });
-                  onMode(!me.teacher);
+                  onMode(
+                    await rpc("operator_profile", { as_teacher: !me.teacher }),
+                  );
                 }).finally(() => wait(false));
               }}
             >
@@ -322,7 +321,7 @@ export default function Studio({
                 {me.teacher ? <GraduationCap /> : <UserRound />}
               </span>
               <span className="mode-name">
-                <strong>{me.nickname}</strong>
+                <strong>admin</strong>
                 <small>{me.teacher ? "선생님 모드" : "학생 모드"}</small>
               </span>
               <ArrowLeftRight className="swap" />
@@ -396,7 +395,7 @@ export default function Studio({
                 {!requests.length && <small>받은 요청이 없습니다.</small>}
                 {requests.map((r) => (
                   <div className="between contact" key={r.pupil}>
-                    <b>{r.pupil === me.id ? "어드민 학생" : name(r.pupil)}</b>
+                    <b>{name(r.pupil)}</b>
                     <div className="row">
                       <button
                         disabled={busy}
@@ -417,11 +416,7 @@ export default function Studio({
                         disabled={busy}
                         onClick={() =>
                           change(() =>
-                            r.pupil === me.id
-                              ? db.rpc("practice_self_connection", {
-                                  action: "accept",
-                                })
-                              : db.rpc("accept_student", { student: r.pupil }),
+                            db.rpc("accept_student", { student: r.pupil }),
                           )
                         }
                       >
@@ -437,12 +432,13 @@ export default function Studio({
                   선생님이 수락하면 이후 저장하는 녹음과 메모가 자동으로
                   공유돼요. 이전 기록은 공개되지 않아요.
                 </p>
-                {me.canSwitch && requests.some((r) => r.tutor === me.id) && (
-                  <small>
-                    상단 프로필을 눌러 선생님 모드로 바꾼 뒤 연결 요청에서
-                    어드민 학생을 수락하세요.
-                  </small>
-                )}
+                {me.canSwitch &&
+                  requests.some((r) => r.tutor === me.instructor) && (
+                    <small>
+                      상단 프로필을 눌러 선생님 모드로 바꾼 뒤 연결 요청에서
+                      어드민 학생을 수락하세요.
+                    </small>
+                  )}
                 {!teachers.length && (
                   <small>
                     아직 등록된 선생님이 없습니다. 먼저 혼자 연습해 보세요.
@@ -459,7 +455,9 @@ export default function Studio({
                         disabled={connected || pending || busy}
                         onClick={() => choose(t.id)}
                       >
-                        {t.nickname} 선생님
+                        {t.id === me.instructor
+                          ? t.nickname
+                          : t.nickname + " 선생님"}
                       </button>
                       {connected ? (
                         <small>연결됨</small>
@@ -487,13 +485,9 @@ export default function Studio({
                           disabled={busy}
                           onClick={() =>
                             change(() =>
-                              t.id === me.id
-                                ? db.rpc("practice_self_connection", {
-                                    action: "request",
-                                  })
-                                : db
-                                    .from("requests")
-                                    .insert({ tutor: t.id, pupil: me.id }),
+                              db
+                                .from("requests")
+                                .insert({ tutor: t.id, pupil: me.id }),
                             )
                           }
                         >
@@ -687,7 +681,9 @@ export default function Studio({
                 <small>
                   새 연습은{" "}
                   {sharing
-                    .map((r) => (r.tutor === me.id ? "어드민" : name(r.tutor)))
+                    .map((r) =>
+                      r.tutor === me.instructor ? "어드민" : name(r.tutor),
+                    )
                     .join(", ")}{" "}
                   선생님과 공유돼요.
                 </small>
