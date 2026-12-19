@@ -44,6 +44,7 @@ try {
     page.getByRole("button", { name, exact: true }).click();
   await click("로그인");
   await page.locator(".item").first().waitFor();
+  assert.equal(await page.locator(".mode-switch").count(), 0);
   for (const width of [1440, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 820 });
     assert(
@@ -104,6 +105,7 @@ try {
   await click("취소");
   await page.reload();
   await page.locator(".item").first().waitFor();
+  assert.equal(await page.locator(".mode-switch").count(), 0);
   posts.push(
     { ...posts[0], id: "note", parent: "0", path: null, body: "나의 메모" },
     {

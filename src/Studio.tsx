@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Clock3,
   UserRound,
+  ArrowLeftRight,
   GraduationCap,
   NotebookPen,
   PencilLine,
@@ -46,12 +47,14 @@ function beginEditor() {
 export default function Studio({
   me,
   initialCode,
+  onMode,
 }: {
   me: Member;
   initialCode: string;
+  onMode: (teacher: boolean) => void;
 }) {
   const [people, members] = useState<Member[]>([me]),
-    [rooms, pairs] = useState<Room[]>([]),
+    [connections, pairs] = useState<Room[]>([]),
     [posts, list] = useState<Post[]>([]),
     [rid, select] = useState(""),
     [pid, open] = useState(""),
@@ -62,6 +65,10 @@ export default function Studio({
     [choice, choose] = useState(""),
     [busy, wait] = useState(false),
     [initial, drop] = useState<File>();
+  const inMode = (r: Pick<Room, "tutor" | "pupil">) =>
+    (me.teacher ? r.tutor : r.pupil) === me.id;
+  const rooms = connections.filter(inMode);
+  const sharing = connections.filter((r) => r.pupil === me.id);
   const room = rooms.find((r) => r.id === rid) ?? {
     id: me.id,
     tutor: me.id,
@@ -84,7 +91,7 @@ export default function Studio({
     .reverse();
   const teachers = people.filter((p) => p.teacher && p.id !== me.id);
   const viewers = (p: Post) =>
-    rooms.filter(
+    connections.filter(
       (r) =>
         r.pupil === p.room &&
         Date.parse(r.accepted_at) <= Date.parse(p.created),
@@ -109,7 +116,10 @@ export default function Studio({
     ]);
     if (m.error || r.error || p.error) throw m.error || r.error || p.error;
     if (pending.error) throw pending.error;
-    setRequests(pending.data!);
+    setRequests(pending.data!.filter(inMode));
+    const self = m.data!.find((person) => person.id === me.id);
+    if (me.canSwitch && self && self.teacher !== me.teacher && !edit)
+      onMode(self.teacher);
     members(m.data!);
     pairs(r.data!);
     list(p.data!);
@@ -274,15 +284,41 @@ export default function Studio({
       <header>
         <Logo />
         <div className="account">
-          <div className="identity">
-            <span className="portrait" aria-hidden="true">
-              {me.teacher ? <GraduationCap /> : <UserRound />}
-            </span>
-            <div>
-              <strong title={me.nickname}>{me.nickname}</strong>
-              <small>{me.teacher ? "선생님" : "수강생"}</small>
+          {me.canSwitch ? (
+            <button
+              className="identity mode-switch"
+              disabled={!!edit || busy}
+              aria-label={
+                me.teacher ? "학생 모드로 전환" : "선생님 모드로 전환"
+              }
+              onClick={() => {
+                wait(true);
+                void run(async () => {
+                  await rpc("studio_mode", { as_teacher: !me.teacher });
+                  onMode(!me.teacher);
+                }).finally(() => wait(false));
+              }}
+            >
+              <span className="portrait" aria-hidden="true">
+                {me.teacher ? <GraduationCap /> : <UserRound />}
+              </span>
+              <span className="mode-name">
+                <strong>{me.nickname}</strong>
+                <small>{me.teacher ? "선생님 모드" : "학생 모드"}</small>
+              </span>
+              <ArrowLeftRight className="swap" />
+            </button>
+          ) : (
+            <div className="identity">
+              <span className="portrait" aria-hidden="true">
+                {me.teacher ? <GraduationCap /> : <UserRound />}
+              </span>
+              <div>
+                <strong title={me.nickname}>{me.nickname}</strong>
+                <small>{me.teacher ? "선생님" : "수강생"}</small>
+              </div>
             </div>
-          </div>
+          )}
           <Recovery initial={initialCode} />
           <button
             aria-label="로그아웃"
@@ -535,9 +571,10 @@ export default function Studio({
                 }}
               />
             </div>
-            {home && !me.teacher && rooms.length > 0 && (
+            {home && sharing.length > 0 && (
               <small>
-                새 연습은 {rooms.map(peer).join(", ")} 선생님과 공유돼요.
+                새 연습은 {sharing.map((r) => name(r.tutor)).join(", ")}{" "}
+                선생님과 공유돼요.
               </small>
             )}
             {!roots.length && <p>첫 연습을 녹음해 보세요.</p>}

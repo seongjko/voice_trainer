@@ -889,3 +889,33 @@ header .logo {
     display: none;
   }
 }
+.account > .mode-switch {
+  width: auto;
+  flex: 0 1 auto;
+  gap: 7px;
+  text-align: left;
+  padding: 0 8px;
+  border: 1px solid #455546;
+  border-radius: 13px;
+  background: #232e26;
+  color: white;
+}
+.mode-name {
+  min-width: 0;
+}
+.mode-switch small,
+.swap {
+  color: #bafa66;
+}
+.mode-switch .portrait {
+  width: 28px;
+  height: 28px;
+}
+.swap {
+  width: 15px;
+}
+@media (max-width: 390px) {
+  .mode-switch .portrait {
+    display: none;
+  }
+}

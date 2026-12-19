@@ -12,6 +12,7 @@ export function Logo() {
     </strong>
   );
 }
+const adminLogin = "admin@vocalog.invalid";
 const recovery = location.hash.includes("type=recovery");
 function App() {
   const [code, saveCode] = useState("");
@@ -52,8 +53,11 @@ function App() {
                 saveCode(issued.data);
             }
           }
+          const canSwitch =
+            s.user.email === adminLogin &&
+            (await db.rpc("studio_mode")).data === true;
           if ((await db.auth.getSession()).data.session?.user.id === id)
-            set(profile);
+            set({ ...profile, canSwitch });
         } catch (e) {
           fail(message(e));
         }
@@ -71,7 +75,12 @@ function App() {
   return reset ? (
     <Auth reset done={() => recover(false)} />
   ) : user ? (
-    <Studio key={user.id} me={user} initialCode={code} />
+    <Studio
+      key={user.id + String(user.teacher)}
+      me={user}
+      onMode={(teacher) => set({ ...user, teacher })}
+      initialCode={code}
+    />
   ) : user === undefined ? (
     <main>연습실을 열고 있어요…</main>
   ) : (
@@ -116,7 +125,8 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
           onSubmit={async (e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget),
-              email = String(f.get("email")).trim(),
+              identifier = String(f.get("email")).trim(),
+              email = !join && identifier === "admin" ? adminLogin : identifier,
               password = String(f.get("password"));
             wait(true);
             tell("");
@@ -213,12 +223,14 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
           )}
           {!reset && (
             <label>
-              이메일
+              {join ? "이메일" : "이메일 또는 아이디"}
               <div className="field">
                 <Mail />
                 <input
-                  type="email"
-                  autoComplete="email"
+                  type={join ? "email" : "text"}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  autoComplete="username"
                   placeholder="name@example.com"
                   name="email"
                   required

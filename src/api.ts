@@ -2,7 +2,12 @@ import { createClient } from "@supabase/supabase-js";
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const db = createClient(url, key);
-export type Member = { id: string; nickname: string; teacher: boolean };
+export type Member = {
+  canSwitch?: boolean;
+  id: string;
+  nickname: string;
+  teacher: boolean;
+};
 export type Room = {
   accepted_at: string;
   id: string;
