@@ -17,7 +17,8 @@ try {
     room: "me",
     created: new Date(2026, 11, 19 - i, 11, 9).toISOString(),
     expires: new Date(Date.now() + day * 86400000).toISOString(),
-    seconds: 45,
+    seconds: 5,
+    path: "test.wav",
     title: "보컬 연습 2026. 12. 19.",
   }));
   await page.route("**/rest/v1/**", (route) => {
@@ -57,6 +58,64 @@ try {
     );
     await page.screenshot({ path: "/tmp/studio" + width + ".png" });
   }
+  const wav = Buffer.alloc(80044);
+  wav.write("RIFF");
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write("WAVEfmt ", 8);
+  for (const [offset, value] of [
+    [16, 16],
+    [20, 1],
+    [22, 1],
+    [24, 8000],
+    [28, 16000],
+    [32, 2],
+    [34, 16],
+  ])
+    wav.writeUInt16LE(value, offset);
+  wav.write("data", 36);
+  wav.writeUInt32LE(80000, 40);
+  for (let i = 44; i < wav.length; i += 2)
+    wav.writeInt16LE(9000 * Math.sin(i / 2000) * Math.sin(i / 10), i);
+  await page.route("**/functions/v1/vocal-audio**", (r) =>
+    r.fulfill({ body: wav, contentType: "audio/wav" }),
+  );
+  await page.locator(".item").first().click();
+  const detail = page.locator("#detail");
+  await detail.getByText("선생님 피드백").waitFor();
+  await detail.screenshot({ path: "/tmp/detail320.png" });
+  await page.setViewportSize({ width: 390, height: 820 });
+  await click("재생");
+  await click("일시정지");
+  await page.locator(".peaks").waitFor();
+  await detail.screenshot({ path: "/tmp/detail390.png" });
+  const dl = page.waitForEvent("download");
+  await click("다운로드");
+  assert((await dl).suggestedFilename().endsWith(".wav"));
+  await click("개인 메모 작성");
+  await page.locator("textarea").waitFor();
+  await click("취소");
+  await page.reload();
+  await page.locator(".item").first().waitFor();
+  posts.push(
+    { ...posts[0], id: "note", parent: "0", path: null, body: "나의 메모" },
+    {
+      ...posts[0],
+      id: "comment",
+      parent: "0",
+      room: "pair",
+      path: null,
+      body: "발성 피드백",
+      author: "teacher",
+      seen: true,
+    },
+  );
+  await click("새로고침");
+  await page.locator(".feedback").waitFor();
+  await page.locator(".item").first().click();
+  const journals = detail.locator(".journal");
+  assert.match(await journals.first().innerText(), /나의 메모/);
+  assert.doesNotMatch(await journals.first().innerText(), /발성 피드백/);
+  assert.match(await journals.last().innerText(), /발성 피드백/);
   const picker = page.waitForEvent("filechooser");
   await click("파일 업로드");
   await (await picker).setFiles([]);

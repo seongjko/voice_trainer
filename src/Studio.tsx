@@ -1,5 +1,10 @@
 import { useState, useEffect } from "react";
 import {
+  CalendarDays,
+  Clock3,
+  UserRound,
+  NotebookPen,
+  PencilLine,
   Upload,
   LockKeyhole,
   MessageCircle,
@@ -23,12 +28,7 @@ import {
   type Room,
 } from "./api";
 import { Logo } from "./main";
-import Editor, { Remote, clock } from "./Audio";
-const date = (p: Post) =>
-  new Date(p.created).toLocaleString("ko-KR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+import Editor, { Remote } from "./Audio";
 const practiceDate = new Intl.DateTimeFormat("ko-KR", {
   month: "long",
   day: "numeric",
@@ -153,45 +153,112 @@ export default function Studio({ me }: { me: Member }) {
       void run(refresh);
     }
   }
-  function detail(p: Post) {
+  const notes = thread.filter((p) => p.room === me.id);
+  const feedback = thread.filter((p) => p.room !== me.id);
+  function removeButton(p: Post) {
+    if (p.author !== me.id) return null;
     return (
-      <article key={p.id}>
-        <div className="between">
-          <small>
-            {name(p.author)} · {date(p)}{" "}
-            {home &&
-              p.author === me.id &&
-              (!p.parent && viewers(p).length ? " · 공유 중" : " · 나만 보기")}
-            {!home && p.author === me.id && (p.seen ? " · 확인" : " · 미확인")}
-          </small>
-          {p.author === me.id && (
-            <button
-              className="link"
-              aria-label="삭제"
-              onClick={() =>
-                confirm("삭제할까요? 녹음 삭제 시 하위 피드백도 삭제됩니다.") &&
-                run(async () => {
-                  await act(p.id, "delete");
-                  await refresh();
-                })
-              }
-            >
-              <Trash2 />
-            </button>
+      <button
+        className="remove"
+        aria-label={
+          p.parent
+            ? p.room === me.id
+              ? "메모 삭제"
+              : "피드백 삭제"
+            : "녹음 삭제"
+        }
+        onClick={() => {
+          if (
+            confirm(
+              p.parent
+                ? "이 내용을 삭제할까요?"
+                : "녹음과 아래의 메모, 피드백을 모두 삭제할까요?",
+            )
+          )
+            void run(async () => {
+              await act(p.id, "delete");
+              await refresh();
+            });
+        }}
+      >
+        <Trash2 />
+      </button>
+    );
+  }
+  function detail(p: Post) {
+    const privateOnly = p.room === me.id && (!!p.parent || !viewers(p).length);
+    const autoTitle = /^보컬 연습 [0-9. /-]+$/.test(p.title);
+    const when = practiceDate.format(new Date(p.created));
+    return (
+      <article key={p.id} className={p.parent ? "comment" : "recording"}>
+        <div className="between heading">
+          {p.parent ? (
+            <strong>{name(p.author)}</strong>
+          ) : (
+            <h3>{autoTitle ? when : p.title}</h3>
+          )}
+          {removeButton(p)}
+        </div>
+        <div className="metadata">
+          {!p.parent && (
+            <span>
+              <UserRound />
+              {name(p.author)}
+            </span>
+          )}
+          {(p.parent || !autoTitle) && (
+            <span>
+              <CalendarDays />
+              {when}
+            </span>
+          )}
+          {!p.parent &&
+            (privateOnly ? (
+              <span className="visibility">
+                <LockKeyhole />
+                나만 보기
+              </span>
+            ) : (
+              <span className="visibility">
+                <Users />
+                공유 중
+              </span>
+            ))}
+          {!privateOnly && p.author === me.id && (
+            <span>
+              <CheckCheck />
+              {p.seen ? "확인" : "미확인"}
+            </span>
           )}
         </div>
         {p.body && <p>{p.body}</p>}
         {p.path && (
           <>
             <Remote post={p} />
-            <small>
-              만료까지{" "}
-              {Math.ceil((Date.parse(p.expires!) - Date.now()) / 86400000)}일 ·{" "}
-              {clock(p.seconds)}
+            <small className="retention">
+              <Clock3 />
+              보관 기간{" "}
+              {Math.ceil((Date.parse(p.expires!) - Date.now()) / 86400000)}일
+              남음
             </small>
           </>
         )}
       </article>
+    );
+  }
+  function composer(post: Post) {
+    return edit === "reply" ? (
+      <Editor personal={home} room={room.id} reply={post.id} done={done} />
+    ) : (
+      <button
+        className="compose"
+        aria-label={home ? "개인 메모 작성" : "피드백 작성"}
+        onClick={() => write("reply")}
+      >
+        <PencilLine />
+        {home ? "오늘의 연습 메모 남기기" : "피드백 남기기"}
+        <Mic />
+      </button>
     );
   }
   return (
@@ -543,24 +610,37 @@ export default function Studio({ me }: { me: Member }) {
               />
             ) : current ? (
               <>
-                <h3>{current.title}</h3>
                 {detail(current)}
-                <h3>
-                  {home ? "메모 및 피드백" : "피드백"} {thread.length}
-                </h3>
-                {thread.map(detail)}
-                {edit ? (
-                  <Editor
-                    personal={home}
-                    room={room.id}
-                    reply={current.id}
-                    done={done}
-                  />
-                ) : (
-                  <button onClick={() => write("reply")}>
-                    {home ? "개인 메모 작성" : "피드백 작성"}
-                  </button>
+                {home && (
+                  <section className="journal">
+                    <h4>
+                      <NotebookPen />
+                      개인 메모{" "}
+                      <span>
+                        <LockKeyhole />
+                        나만 보기
+                      </span>
+                    </h4>
+                    {notes.map(detail)}
+                    {composer(current)}
+                  </section>
                 )}
+                <section className="journal">
+                  <h4>
+                    <MessageCircle />
+                    {home && !me.teacher ? "선생님 피드백" : "피드백"}
+                    {feedback.length > 0 && <em>{feedback.length}</em>}
+                  </h4>
+                  {feedback.map(detail)}
+                  {home && !feedback.length && (
+                    <small>
+                      {viewers(current).length
+                        ? "아직 받은 피드백이 없어요."
+                        : "공유하지 않은 녹음이에요."}
+                    </small>
+                  )}
+                  {!home && composer(current)}
+                </section>
               </>
             ) : (
               <div className="empty">

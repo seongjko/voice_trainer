@@ -44,8 +44,8 @@ try {
     await page.locator("audio").waitFor();
     await page.locator("audio").evaluate((a) => a.play());
     await click("저장하기");
-    await click("재생 및 다운로드");
-    await page.locator("audio").evaluate((a) => a.play());
+    await click("재생");
+    await page.getByRole("button", { name: "일시정지" }).waitFor();
     await click("개인 메모 작성");
     await page.locator("textarea").fill("테스트 피드백");
     await click("저장하기");
