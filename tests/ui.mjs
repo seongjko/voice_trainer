@@ -35,8 +35,7 @@ try {
     await page.locator("[name=email]").fill(process.env.UI_EMAIL);
     await page.locator("[name=password]").fill(process.env.UI_PASSWORD);
     await click("로그인");
-    await click("녹음 / 파일 업로드");
-    await click("녹음 시작");
+    await click("녹음");
     await page.waitForTimeout(1600);
     await click("일시정지");
     await click("재개");

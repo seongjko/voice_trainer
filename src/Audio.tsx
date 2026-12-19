@@ -89,12 +89,14 @@ export function Remote({ post }: { post: Post }) {
   );
 }
 export default function Editor({
+  autoRecord = false,
   personal = false,
   room,
   reply,
   done,
   initial,
 }: {
+  autoRecord?: boolean;
   personal?: boolean;
   room: string;
   reply?: string;
@@ -133,6 +135,7 @@ export default function Editor({
   }
   useEffect(() => {
     if (initial) void load(initial);
+    else if (autoRecord) void start();
     return () => {
       stop.current();
       abort.current.abort();

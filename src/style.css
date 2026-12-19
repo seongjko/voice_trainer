@@ -390,6 +390,180 @@ a {
 .contact .row {
   flex-wrap: wrap;
 }
-aside.panel h3 {
+.connections {
   margin-top: 24px;
+}
+.connections h3,
+.actions,
+.track-meta,
+.track-meta span,
+.expires,
+.track-icon {
+  display: flex;
+  align-items: center;
+}
+.connections h3 {
+  font-size: 15px;
+  gap: 7px;
+  margin: 0;
+}
+.connections h3 svg {
+  width: 17px;
+}
+.connections h3 span,
+.total {
+  color: #5d6960;
+  font-size: 14px;
+  font-weight: 500;
+}
+.total {
+  display: inline-block;
+  background: #eff2ee;
+  border-radius: 8px;
+  padding: 1px 7px;
+  margin-left: 4px;
+  vertical-align: 2px;
+}
+.connections small {
+  margin: 3px 0 0;
+  line-height: 1.4;
+}
+.actions {
+  gap: 10px;
+  margin: 12px 0 18px;
+}
+.actions button {
+  flex: 1;
+  min-height: 50px;
+  padding: 8px 3px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.library .item {
+  background: transparent;
+  flex-direction: row;
+  align-items: center;
+  padding: 17px 0;
+  margin: 0;
+  border-radius: 0;
+  border-top: 1px solid #edf0ed;
+  gap: 11px;
+}
+.library .item.active,
+.library .item:hover {
+  background: #f6fcef;
+  filter: none;
+}
+.track-icon {
+  justify-content: center;
+  width: 42px;
+  height: 46px;
+  border-radius: 13px;
+  background: #edf6e5;
+  color: #40751e;
+  position: relative;
+  flex: none;
+}
+.track-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.track-icon i {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  border: 2px solid white;
+  width: 12px;
+  height: 12px;
+  background: #57ac20;
+  border-radius: 50%;
+}
+.track-info {
+  flex: 1;
+  min-width: 0;
+}
+.track-info b {
+  font-size: 16px;
+  word-break: keep-all;
+  letter-spacing: -0.045em;
+}
+.track-meta,
+.expires {
+  font-size: 12px;
+  color: #69736d;
+  font-weight: 500;
+  gap: 5px;
+}
+.track-meta {
+  margin-top: 4px;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.track-meta span {
+  gap: 4px;
+}
+.track-meta svg {
+  width: 13px;
+  height: 13px;
+}
+.feedback {
+  color: #386d1f;
+  font-weight: 700;
+}
+.expires {
+  white-space: nowrap;
+}
+.expires svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke-width: 2.6;
+  color: #7a9a69;
+  transform: rotate(-90deg);
+}
+.soon,
+.soon svg {
+  color: #b54817;
+}
+.chevron {
+  width: 15px;
+  color: #9ca49d;
+}
+@media (max-width: 980px) {
+  .connections {
+    margin: 0;
+    flex: 1;
+    min-width: 140px;
+    border-left: 1px solid #e6e9e6;
+    padding-left: 16px;
+  }
+  aside.panel {
+    gap: 16px;
+  }
+  aside button {
+    min-height: 46px;
+  }
+}
+@media (max-width: 760px) {
+  #detail:has(.empty) {
+    display: none;
+  }
+  #detail {
+    scroll-margin: 12px;
+  }
+}
+@media (max-width: 1120px) and (min-width: 761px), (max-width: 375px) {
+  .library .item {
+    gap: 7px;
+  }
+  .chevron {
+    display: none;
+  }
+  .track-icon {
+    width: 34px;
+    height: 40px;
+  }
+  .track-info b {
+    font-size: 14px;
+  }
 }
