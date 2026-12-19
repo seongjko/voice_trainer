@@ -1,0 +1,36 @@
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, apikey, content-type, x-client-info",
+  "Cache-Control": "private, no-store",
+};
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  const deny = () =>
+    new Response("Unavailable", { status: 403, headers: cors });
+  const id = new URL(req.url).searchParams.get("id");
+  const authorization = req.headers.get("authorization");
+  if (!id || !authorization || !/^([a-f0-9-]{36})$/.test(id)) return deny();
+  const base = Deno.env.get("SUPABASE_URL");
+  // Resolve the object name only through the caller's RLS-filtered row.
+  const row = await fetch(base + "/rest/v1/posts?select=path&id=eq." + id, {
+    headers: { authorization, apikey: Deno.env.get("SUPABASE_ANON_KEY")! },
+  });
+  if (!row.ok) return deny();
+  const path = (await row.json())[0]?.path;
+  if (!path || !/^[-a-f0-9]{36}\.[a-z0-9]+$/.test(path)) return deny();
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const audio = await fetch(
+    base + "/storage/v1/object/authenticated/vocals/" + path,
+    { headers: { authorization: "Bearer " + key, apikey: key } },
+  );
+  if (!audio.ok) return deny();
+  return new Response(audio.body, {
+    headers: {
+      ...cors,
+      "Content-Type":
+        audio.headers.get("content-type") || "application/octet-stream",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+});

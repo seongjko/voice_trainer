@@ -1,1 +1,41 @@
-보이스 트레이너
+# Vocalog · 보컬 연습실
+
+선생님 또는 수강생으로 가입한 뒤 이메일을 인증하고 로그인한다. 한 사람이 **코드 만들기**를 누르고 상대방이 코드를 입력한다. 상대를 선택하고 **녹음 / 파일 업로드**에서 녹음하거나 파일을 놓는다. 공유한 녹음을 열면 피드백과 다운로드를 이용할 수 있다. 연결 해제 시 두 사람의 공유 기록이 모두 삭제된다.
+
+## 개발
+
+Node 22.12 이상과 npm을 사용한다. 프로젝트 루트의 .env.local에 기존 프로젝트의 공개 값 두 개만 넣는다.
+
+```dotenv
+VITE_SUPABASE_URL=https://PROJECT_REF.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+```sh
+npm ci
+npm run dev
+npm run check
+npm run build
+```
+
+마이크는 localhost 또는 HTTPS에서 작동한다. iOS Safari의 공유 메뉴 또는 Android Chrome의 설치 메뉴에서 홈 화면에 추가한다. 공유와 재생에는 인터넷 연결이 필요하다. 브라우저가 디코딩 가능한 MP3, WAV, M4A, MP4, OGG, WebM을 50MB까지 지원한다. 녹음은 지원되는 MP4, WebM, OGG 순으로 시도한다. 마이크 보정 해제는 기기에 따라 무시될 수 있다. 긴 파일은 메모리 사용량이 크다.
+
+## Supabase 배포
+
+현재 프로젝트에 SQL을 Management API로 직접 적용했다. 적용된 파일은 다시 실행하지 않는다. CLI 이력을 사용하려면 연결 대상을 확인하고 실제 스키마와 대조한 다음 이미 적용된 버전만 supabase migration repair --status applied 로 기록한다.
+
+1. 빈 환경 복원 시 Vault에 vocal_url(끝 슬래시 없는 Supabase URL), vocal_service(서버 전용 service_role JWT)를 등록한다. 키 회전 시 Vault도 갱신한다. pg_cron, pg_net, Vault가 필요하다.
+2. supabase/migrations의 SQL을 파일명 순서대로 적용한다. 기존 환경에서는 새 버전만 적용한다. 최종 정책은 클라이언트의 Storage 직접 읽기를 전부 차단한다.
+3. supabase functions deploy vocal-audio --project-ref PROJECT_REF 로 배포한다. config.toml에서 게이트웨이의 레거시 JWT 검사를 끈다. 함수가 사용자 Authorization을 PostgREST에 전달해 RLS로 검증하고 반환된 UUID 경로만 서버 키로 읽는다. 응답을 캐시하지 않는다.
+4. Authentication → URL Configuration에서 Site URL을 실제 운영 도메인으로 설정한다. Redirect URLs에는 승인된 Preview 원점과 개발 주소(예: http://localhost:5173/)만 등록한다. 이메일 확인과 비밀번호 재설정 링크를 두 환경에서 점검한다. 기본 이메일 발송은 프로젝트 팀 주소와 전송량에 제한이 있을 수 있다. 외부 사용자 초대 전 기존 SMTP 설정을 확인한다.
+5. Cron의 vocal-cleanup은 매분 만료, 삭제, 연결 해제, 미완료 업로드(1시간)를 정리한다. 루트 녹음이 사라지면 피드백도 정리된다. API가 성공해 객체가 사라진 뒤 DB 행을 지운다. 실패 시 다음 실행에서 재시도한다. cron.job_run_details 및 net._http_response에서 상태 코드와 오류를 점검한다. 이미 다운로드된 사본은 회수할 수 없다.
+
+## Vercel
+
+GitHub의 seongjko/voice_trainer 저장소와 연결된 seongjko_voice_trainer 프로젝트를 사용한다. Preview와 Production에 두 공개 환경변수를 각각 설정한다. Vite 빌드 결과는 dist에 생성된다. 브랜치를 push해 Preview를 확인하고 검토 후 main에 병합한다. Preview 보호가 켜져 있으면 Vercel 로그인이 필요하다. 운영 환경변수를 커밋하지 않는다.
+
+## 테스트
+
+개발 서버 실행 후 Chromium이 설치된 환경에서 npm test를 실행한다. CHROME으로 실행 파일 경로, APP_URL로 테스트 URL을 지정할 수 있다. 390, 768, 1440px에서 인증 양식과 가로 넘침을 검사한다.
+
+실제 API 테스트는 격리된 시험 프로젝트에서만 실행한다. 위 공개 환경변수와 TEST_SERVICE_KEY를 셸 환경에 안전하게 주입한 뒤 python tests/live.py를 실행한다. 임시 사용자 세 명을 생성하고 이메일 발송 없이 가입 토큰 검증, 로그인, 초대, 업로드, 피드백, 타인 차단, 만료를 확인한다. RUN_UI=1을 함께 설정하면 로컬 개발 서버에서 Chromium 가상 마이크 테스트도 수행한다. 테스트가 만든 계정과 행만 정리하며 남은 객체는 Cron이 제거한다. 실제 이메일 수신, iPhone Safari 및 Android Chrome의 권한 거부, 통화 중단, 재생은 실기기로 점검한다.
