@@ -794,12 +794,98 @@ a {
 .backup .link {
   background: transparent;
 }
+
+header .logo {
+  flex: none;
+}
+.account,
+.identity,
+.portrait {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.account {
+  gap: 2px;
+}
+.identity {
+  gap: 9px;
+  margin-right: 8px;
+  padding-right: 18px;
+  border-right: 1px solid #ffffff26;
+}
+.portrait {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  justify-content: center;
+  background: #2d3b2c;
+  color: #bafa66;
+  border-radius: 50%;
+}
+.identity div {
+  min-width: 0;
+}
+.identity strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.35;
+  max-width: 16ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.identity small {
+  color: #a8b5af;
+  font-size: 12px;
+  line-height: 1.25;
+  margin: 2px 0 0;
+}
+.account > button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: none;
+  background: transparent;
+  color: #dae2de;
+}
+.account > button:hover,
+.account > button:focus-visible {
+  background: #303935;
+}
 @media (max-width: 480px) {
-  header .row {
-    gap: 4px;
+  header {
+    padding: 10px 8px 10px 14px;
+    gap: 8px;
   }
-  header button {
-    padding: 8px;
-    min-width: 40px;
+  header .logo {
+    gap: 6px;
+    font-size: 20px;
+  }
+  .identity {
+    gap: 7px;
+    padding-right: 10px;
+    margin-right: 2px;
+  }
+  .identity strong {
+    font-size: 14px;
+  }
+  .identity small {
+    font-size: 11px;
+  }
+  .portrait {
+    width: 32px;
+    height: 32px;
+  }
+  .portrait svg {
+    width: 18px;
+  }
+  .account {
+    gap: 0;
+  }
+}
+@media (max-width: 350px) {
+  .portrait {
+    display: none;
   }
 }

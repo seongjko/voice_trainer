@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Clock3,
   UserRound,
+  GraduationCap,
   NotebookPen,
   PencilLine,
   Upload,
@@ -272,13 +273,20 @@ export default function Studio({
     <>
       <header>
         <Logo />
-        <div className="row">
-          <span>
-            {me.nickname} · {me.teacher ? "선생님" : "수강생"}
-          </span>
+        <div className="account">
+          <div className="identity">
+            <span className="portrait" aria-hidden="true">
+              {me.teacher ? <GraduationCap /> : <UserRound />}
+            </span>
+            <div>
+              <strong title={me.nickname}>{me.nickname}</strong>
+              <small>{me.teacher ? "선생님" : "수강생"}</small>
+            </div>
+          </div>
           <Recovery initial={initialCode} />
           <button
             aria-label="로그아웃"
+            title="로그아웃"
             onClick={() =>
               run(async () => {
                 const r = await db.auth.signOut({ scope: "local" });

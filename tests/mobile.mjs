@@ -56,6 +56,14 @@ try {
         await page.locator(".item").first().innerText(),
       ),
     );
+    assert.equal(
+      await page.locator(".identity strong").innerText(),
+      member.nickname,
+    );
+    assert.equal(await page.locator(".identity small").innerText(), "수강생");
+    await page
+      .locator("header")
+      .screenshot({ path: "/tmp/header" + width + ".png" });
     await page.screenshot({ path: "/tmp/studio" + width + ".png" });
   }
   const wav = Buffer.alloc(80044);
