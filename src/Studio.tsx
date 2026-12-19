@@ -1,6 +1,7 @@
 import Recovery from "./Recovery";
 import { useState, useEffect } from "react";
 import {
+  CircleHelp,
   CalendarDays,
   Clock3,
   UserRound,
@@ -32,6 +33,14 @@ import {
 } from "./api";
 import { Logo } from "./main";
 import Editor, { Remote } from "./Audio";
+function ReadStatus({ seen }: { seen: boolean }) {
+  return (
+    <span className={"read-status " + (seen ? "read" : "unread")}>
+      {seen ? <CheckCheck /> : <Clock3 />}
+      {seen ? "확인" : "미확인"}
+    </span>
+  );
+}
 const practiceDate = new Intl.DateTimeFormat("ko-KR", {
   month: "long",
   day: "numeric",
@@ -189,7 +198,12 @@ export default function Studio({
     }
   }
   const notes = thread.filter((p) => p.room === me.id);
-  const feedback = thread.filter((p) => p.room !== me.id);
+  const isFeedback = (p: Post) =>
+    p.room !== me.id && (me.teacher ? p.author === me.id : p.author !== me.id);
+  const feedback = thread.filter(isFeedback);
+  const questions = thread.filter((p) => p.room !== me.id && !isFeedback(p));
+  const asking = !home && !me.teacher;
+
   function removeButton(p: Post) {
     if (p.author !== me.id) return null;
     return (
@@ -199,7 +213,9 @@ export default function Studio({
           p.parent
             ? p.room === me.id
               ? "메모 삭제"
-              : "피드백 삭제"
+              : me.teacher
+                ? "피드백 삭제"
+                : "질문 삭제"
             : "녹음 삭제"
         }
         onClick={() => {
@@ -207,7 +223,7 @@ export default function Studio({
             confirm(
               p.parent
                 ? "이 내용을 삭제할까요?"
-                : "녹음과 아래의 메모, 피드백을 모두 삭제할까요?",
+                : "녹음과 아래의 메모, 질문, 피드백을 모두 삭제할까요?",
             )
           )
             void run(async () => {
@@ -228,44 +244,51 @@ export default function Studio({
       <article key={p.id} className={p.parent ? "comment" : "recording"}>
         <div className="between heading">
           {p.parent ? (
-            <strong>{name(p.author)}</strong>
+            p.author === me.id ? (
+              <div className="metadata">
+                <span>
+                  <CalendarDays />
+                  {when}
+                </span>
+                {!privateOnly && <ReadStatus seen={p.seen} />}
+              </div>
+            ) : (
+              <strong>{name(p.author)}</strong>
+            )
           ) : (
             <h3>{autoTitle ? when : p.title}</h3>
           )}
           {removeButton(p)}
         </div>
-        <div className="metadata">
-          {!p.parent && (
-            <span>
-              <UserRound />
-              {name(p.author)}
-            </span>
-          )}
-          {(p.parent || !autoTitle) && (
-            <span>
-              <CalendarDays />
-              {when}
-            </span>
-          )}
-          {!p.parent &&
-            (privateOnly ? (
-              <span className="visibility">
-                <LockKeyhole />
-                나만 보기
+        {(!p.parent || p.author !== me.id) && (
+          <div className="metadata">
+            {!p.parent && p.author !== me.id && (
+              <span>
+                <UserRound />
+                {name(p.author)}
               </span>
-            ) : (
-              <span className="visibility">
-                <Users />
-                공유 중
+            )}
+            {(p.parent || !autoTitle) && (
+              <span>
+                <CalendarDays />
+                {when}
               </span>
-            ))}
-          {!privateOnly && p.author === me.id && (
-            <span>
-              <CheckCheck />
-              {p.seen ? "확인" : "미확인"}
-            </span>
-          )}
-        </div>
+            )}
+            {!p.parent &&
+              (privateOnly ? (
+                <span className="visibility">
+                  <LockKeyhole />
+                  나만 보기
+                </span>
+              ) : (
+                <span className="visibility">
+                  <Users />
+                  공유 중
+                </span>
+              ))}
+            {!privateOnly && p.author === me.id && <ReadStatus seen={p.seen} />}
+          </div>
+        )}
         {p.body && <p>{p.body}</p>}
         {p.path && (
           <>
@@ -283,15 +306,27 @@ export default function Studio({
   }
   function composer(post: Post) {
     return edit === "reply" ? (
-      <Editor personal={home} room={room.id} reply={post.id} done={done} />
+      <Editor
+        question={asking}
+        personal={home}
+        room={room.id}
+        reply={post.id}
+        done={done}
+      />
     ) : (
       <button
         className="compose"
-        aria-label={home ? "개인 메모 작성" : "피드백 작성"}
+        aria-label={
+          home ? "개인 메모 작성" : asking ? "질문 작성" : "피드백 작성"
+        }
         onClick={() => write("reply")}
       >
         <PencilLine />
-        {home ? "오늘의 연습 메모 남기기" : "피드백 남기기"}
+        {home
+          ? "오늘의 연습 메모 남기기"
+          : asking
+            ? "선생님께 질문하기"
+            : "피드백 남기기"}
         <Mic />
       </button>
     );
@@ -578,6 +613,7 @@ export default function Studio({
                   <button
                     key={r.id}
                     disabled={!!edit}
+                    aria-label={peer(r)}
                     className={r.id === rid ? "active" : ""}
                     onClick={() => select(r.id)}
                   >
@@ -704,7 +740,7 @@ export default function Studio({
                 );
                 const privateOnly = home && !viewers(p).length;
                 const fresh = [p, ...replies].some(unread);
-                const feedback = replies.filter((x) => x.room !== me.id).length;
+                const feedback = replies.filter(isFeedback).length;
                 return (
                   <button
                     disabled={!!edit}
@@ -754,10 +790,7 @@ export default function Studio({
                             나만 보기
                           </span>
                         ) : (
-                          <span>
-                            {p.seen ? <CheckCheck /> : <Users />}
-                            {p.seen ? "확인" : "공유 중"}
-                          </span>
+                          <ReadStatus seen={p.seen} />
                         )}
                         {feedback > 0 && (
                           <span
@@ -816,21 +849,31 @@ export default function Studio({
                         {composer(current)}
                       </section>
                     )}
+                    {(asking || questions.length > 0) && (
+                      <section className="journal questions">
+                        <h4>
+                          <CircleHelp />
+                          {me.teacher ? "학생 질문" : "내 질문"}
+                        </h4>
+                        {questions.map(detail)}
+                        {asking && composer(current)}
+                      </section>
+                    )}
                     <section className="journal">
                       <h4>
                         <MessageCircle />
-                        {home && !me.teacher ? "선생님 피드백" : "피드백"}
+                        {me.teacher ? "피드백" : "선생님 피드백"}
                         {feedback.length > 0 && <em>{feedback.length}</em>}
                       </h4>
                       {feedback.map(detail)}
-                      {home && !feedback.length && (
+                      {!me.teacher && !feedback.length && (
                         <small>
-                          {viewers(current).length
+                          {!home || viewers(current).length
                             ? "아직 받은 피드백이 없어요."
                             : "공유하지 않은 녹음이에요."}
                         </small>
                       )}
-                      {!home && composer(current)}
+                      {me.teacher && composer(current)}
                     </section>
                   </>
                 ) : (
@@ -839,7 +882,11 @@ export default function Studio({
                     <p>
                       녹음을 선택하면 여기에서
                       <br />
-                      재생하고 피드백을 남길 수 있어요.
+                      {me.teacher
+                        ? "재생하고 피드백을 남길 수 있어요."
+                        : home
+                          ? "재생하고 개인 메모를 남길 수 있어요."
+                          : "질문을 남기고 피드백을 확인할 수 있어요."}
                     </p>
                   </div>
                 )}

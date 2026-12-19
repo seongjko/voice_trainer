@@ -1059,3 +1059,29 @@ header .logo {
     grid-column: 1/-1;
   }
 }
+.read-status {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 8px;
+  line-height: 1.4;
+}
+.read-status.read {
+  background: #e5f6e9;
+  color: #247244;
+}
+.read-status.unread {
+  background: #ffeded;
+  color: #af3636;
+}
+.track-meta .read-status {
+  padding: 2px 6px;
+}
+.questions .compose {
+  background: #f3f7fd;
+  border-color: #dce6f4;
+  color: #34577d;
+}
+.questions .compose svg {
+  color: #456b96;
+}

@@ -58,7 +58,7 @@ try {
     if (key === "compose") {
       const { memo, reply, channel } = req.postDataJSON();
       const post = {
-        id: "feedback",
+        id: active.teacher ? "feedback" : "question",
         author: active.id,
         parent: reply,
         room: channel,
@@ -92,13 +92,27 @@ try {
   data.posts.push({
     id: "practice",
     author: me.id,
-    room: me.id,
+    room: pair.id,
     created: new Date().toISOString(),
     expires: new Date(Date.now() + 86400000).toISOString(),
     title: "발성 연습",
     seconds: 30,
   });
-  await click("새로고침");
+  await click("학생 모드로 전환");
+  await click("어드민 선생님");
+  await page.locator(".item").click();
+  const detail = page.locator("#detail");
+  await detail.locator(".recording .unread").waitFor();
+  assert(!/어드민 학생|피드백 남기기/.test(await detail.innerText()));
+  await detail.screenshot({ path: "/tmp/question.png" });
+  await click("질문 작성");
+  await page
+    .getByPlaceholder("선생님께 궁금한 점을 적어 주세요")
+    .fill("어디서 숨을 쉴까요?");
+  await click("질문 보내기");
+  await page.getByLabel("질문 삭제").waitFor();
+  assert.equal(await page.locator(".item .feedback").count(), 0);
+  await click("선생님 모드로 전환");
   await page.locator(".item").waitFor();
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
@@ -116,12 +130,16 @@ try {
   }
   await page.locator(".item").click();
   assert.equal(await page.getByLabel("녹음 삭제").count(), 0);
+  await detail.getByText("어디서 숨을 쉴까요?").waitFor();
+  assert.equal(await detail.getByLabel("질문 작성").count(), 0);
+  await detail.screenshot({ path: "/tmp/teacher-answer.png" });
   await click("피드백 작성");
   await page.locator("textarea").fill("호흡 점검");
-  await click("공유하기");
+  await click("피드백 보내기");
   await page.getByLabel("피드백 삭제").waitFor();
   assert.equal(data.posts.find((p) => p.id === "practice").seen, true);
   await click("학생 모드로 전환");
+  await click("어드민 선생님");
   await page.locator(".item .track-icon i").waitFor();
   await page.locator(".item").click();
   await page.getByText("호흡 점검").waitFor();
@@ -129,6 +147,10 @@ try {
   assert.equal(await page.getByLabel("피드백 삭제").count(), 0);
   await page.locator(".item .track-icon i").waitFor({ state: "detached" });
   assert.equal(data.posts.find((p) => p.id === "feedback").seen, true);
+  await detail.locator(".recording .read").waitFor();
+  await detail.locator(".questions .read").waitFor();
+  assert.equal(await detail.getByLabel("피드백 작성").count(), 0);
+  await detail.screenshot({ path: "/tmp/student-answer.png" });
   console.log("Admin self-connection UI passed");
 } finally {
   await browser.close();

@@ -196,6 +196,7 @@ export function Remote({ post }: { post: Post }) {
 export default function Editor({
   autoRecord = false,
   personal = false,
+  question = false,
   room,
   reply,
   done,
@@ -203,6 +204,7 @@ export default function Editor({
 }: {
   autoRecord?: boolean;
   personal?: boolean;
+  question?: boolean;
   room: string;
   reply?: string;
   done: (id?: string) => void;
@@ -391,7 +393,9 @@ export default function Editor({
             ? "개인 메모"
             : "새 연습 녹음"
           : reply
-            ? "피드백 작성"
+            ? question
+              ? "선생님께 질문하기"
+              : "피드백 작성"
             : "새 녹음 공유"}
       </h3>
       {state ? (
@@ -476,8 +480,12 @@ export default function Editor({
               personal && reply
                 ? "나만 볼 수 있는 메모"
                 : reply
-                  ? "피드백을 입력하세요"
-                  : "메모 (선택)"
+                  ? question
+                    ? "선생님께 궁금한 점을 적어 주세요"
+                    : "학생에게 전할 피드백을 입력하세요"
+                  : personal
+                    ? "메모 (선택)"
+                    : "선생님께 전할 메모 (선택)"
             }
             value={body}
             onChange={(e) => note(e.target.value)}
@@ -496,7 +504,11 @@ export default function Editor({
                 ? "다시 시도"
                 : personal
                   ? "저장하기"
-                  : "공유하기"}
+                  : question
+                    ? "질문 보내기"
+                    : reply
+                      ? "피드백 보내기"
+                      : "공유하기"}
           </button>
         </>
       )}
