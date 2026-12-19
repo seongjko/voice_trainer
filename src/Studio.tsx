@@ -90,6 +90,8 @@ export default function Studio({
     .filter((p) => p.parent === pid && (home || p.room === room.id))
     .reverse();
   const teachers = people.filter((p) => p.teacher && p.id !== me.id);
+  if (me.canSwitch && !me.teacher)
+    teachers.unshift({ ...me, nickname: "어드민", teacher: true });
   const viewers = (p: Post) =>
     connections.filter(
       (r) =>
@@ -97,7 +99,12 @@ export default function Studio({
         Date.parse(r.accepted_at) <= Date.parse(p.created),
     );
   const name = (id: string) => people.find((x) => x.id === id)?.nickname;
-  const peer = (r: Room) => name(me.teacher ? r.pupil : r.tutor);
+  const peer = (r: Room) =>
+    r.tutor === r.pupil && me.canSwitch
+      ? me.teacher
+        ? "어드민 학생"
+        : "어드민 선생님"
+      : name(me.teacher ? r.pupil : r.tutor);
   const unread = (p: Post) => !p.seen && p.author !== me.id;
   async function run(work: () => Promise<unknown>) {
     try {
@@ -367,13 +374,17 @@ export default function Studio({
                 {!requests.length && <small>받은 요청이 없습니다.</small>}
                 {requests.map((r) => (
                   <div className="between contact" key={r.pupil}>
-                    <b>{name(r.pupil)}</b>
+                    <b>{r.pupil === me.id ? "어드민 학생" : name(r.pupil)}</b>
                     <div className="row">
                       <button
                         disabled={busy}
                         onClick={() =>
                           change(() =>
-                            db.from("requests").delete().eq("pupil", r.pupil),
+                            db
+                              .from("requests")
+                              .delete()
+                              .eq("tutor", r.tutor)
+                              .eq("pupil", r.pupil),
                           )
                         }
                       >
@@ -384,7 +395,11 @@ export default function Studio({
                         disabled={busy}
                         onClick={() =>
                           change(() =>
-                            db.rpc("accept_student", { student: r.pupil }),
+                            r.pupil === me.id
+                              ? db.rpc("practice_self_connection", {
+                                  action: "accept",
+                                })
+                              : db.rpc("accept_student", { student: r.pupil }),
                           )
                         }
                       >
@@ -400,6 +415,12 @@ export default function Studio({
                   선생님이 수락하면 이후 저장하는 녹음과 메모가 자동으로
                   공유돼요. 이전 기록은 공개되지 않아요.
                 </p>
+                {me.canSwitch && requests.some((r) => r.tutor === me.id) && (
+                  <small>
+                    상단 프로필을 눌러 선생님 모드로 바꾼 뒤 연결 요청에서
+                    어드민 학생을 수락하세요.
+                  </small>
+                )}
                 {!teachers.length && (
                   <small>
                     아직 등록된 선생님이 없습니다. 먼저 혼자 연습해 보세요.
@@ -427,7 +448,11 @@ export default function Studio({
                             disabled={busy}
                             onClick={() =>
                               change(() =>
-                                db.from("requests").delete().eq("tutor", t.id),
+                                db
+                                  .from("requests")
+                                  .delete()
+                                  .eq("pupil", me.id)
+                                  .eq("tutor", t.id),
                               )
                             }
                           >
@@ -440,9 +465,13 @@ export default function Studio({
                           disabled={busy}
                           onClick={() =>
                             change(() =>
-                              db
-                                .from("requests")
-                                .insert({ tutor: t.id, pupil: me.id }),
+                              t.id === me.id
+                                ? db.rpc("practice_self_connection", {
+                                    action: "request",
+                                  })
+                                : db
+                                    .from("requests")
+                                    .insert({ tutor: t.id, pupil: me.id }),
                             )
                           }
                         >
@@ -573,7 +602,10 @@ export default function Studio({
             </div>
             {home && sharing.length > 0 && (
               <small>
-                새 연습은 {sharing.map((r) => name(r.tutor)).join(", ")}{" "}
+                새 연습은{" "}
+                {sharing
+                  .map((r) => (r.tutor === me.id ? "어드민" : name(r.tutor)))
+                  .join(", ")}{" "}
                 선생님과 공유돼요.
               </small>
             )}
