@@ -71,6 +71,7 @@ function App() {
 function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
   const [mode, change] = useState(reset ? "새 비밀번호 설정" : "로그인"),
     [show, eye] = useState(false),
+    [letters, setLetters] = useState(false),
     [teacher, role] = useState(false),
     [busy, wait] = useState(false),
     [info, tell] = useState("");
@@ -78,6 +79,8 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
     forgot = mode === "비밀번호 찾기",
     login = mode === "로그인";
   function go(m: string) {
+    setLetters(false);
+    eye(false);
     change(m);
     tell("");
   }
@@ -190,12 +193,17 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
               <div className="field">
                 <LockKeyhole />
                 <input
+                  key={mode}
                   name="password"
+                  inputMode={login && letters ? "text" : "numeric"}
+                  pattern={login ? undefined : "[0-9]{6}"}
+                  maxLength={login ? undefined : 6}
+                  title={login ? undefined : "숫자 6자리를 입력하세요"}
                   type={show ? "text" : "password"}
                   autoComplete={login ? "current-password" : "new-password"}
                   minLength={6}
                   placeholder={
-                    login ? "비밀번호를 입력하세요" : "6자 이상 입력하세요"
+                    login ? "비밀번호를 입력하세요" : "숫자 6자리를 입력하세요"
                   }
                   required
                 />
@@ -210,13 +218,32 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
             </label>
           )}
           {login && (
-            <button
-              className="link forgot"
-              type="button"
-              onClick={() => go("비밀번호 찾기")}
-            >
-              비밀번호를 잊으셨나요?
-            </button>
+            <div className="between wrap">
+              <button
+                type="button"
+                className="link keyboard"
+                onClick={(e) => {
+                  const field =
+                    e.currentTarget.form?.querySelector<HTMLInputElement>(
+                      "[name=password]",
+                    );
+                  setLetters(!letters);
+                  if (field) {
+                    field.inputMode = letters ? "numeric" : "text";
+                    field.focus();
+                  }
+                }}
+              >
+                {letters ? "숫자 키패드" : "문자 키보드"}
+              </button>
+              <button
+                className="link forgot"
+                type="button"
+                onClick={() => go("비밀번호 찾기")}
+              >
+                비밀번호를 잊으셨나요?
+              </button>
+            </div>
           )}
           {info && <p role="alert">{info}</p>}
           <button disabled={busy} className="primary full">

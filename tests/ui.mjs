@@ -19,7 +19,19 @@ try {
     await page.goto(process.env.APP_URL || "http://127.0.0.1:5173");
     await page.getByRole("heading", { name: "로그인" }).waitFor();
     await page.screenshot({ path: "/tmp/login" + width + ".png" });
+    const password = page.locator("[name=password]");
+    assert.equal(await password.getAttribute("inputmode"), "numeric");
+    await click("문자 키보드");
+    await password.fill("old-password");
+    assert(await password.evaluate((el) => el.checkValidity()));
     await click("회원가입");
+    for (const value of ["12345", "abcd12", "012345"]) {
+      await password.fill(value);
+      assert.equal(
+        await password.evaluate((el) => el.checkValidity()),
+        value === "012345",
+      );
+    }
     await click("선생님");
     assert(
       await page.evaluate(

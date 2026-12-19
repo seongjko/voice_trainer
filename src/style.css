@@ -758,3 +758,8 @@ a {
 .peaks {
   cursor: pointer;
 }
+.keyboard {
+  font-size: 13px;
+  color: #59645e;
+  margin-top: 5px;
+}
