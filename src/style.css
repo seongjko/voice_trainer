@@ -763,3 +763,43 @@ a {
   color: #59645e;
   margin-top: 5px;
 }
+.backup {
+  position: absolute;
+  top: 78px;
+  right: 4vw;
+  width: min(92vw, 380px);
+  z-index: 10;
+  background: white;
+  border: 1px solid #ddd;
+  padding: 22px;
+  border-radius: 18px;
+  color: #18211c;
+  box-shadow: 0 12px 40px #15231922;
+  font-size: 15px;
+}
+.backup code {
+  display: block;
+  user-select: all;
+  padding: 12px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.backup p {
+  margin-bottom: 6px;
+}
+.backup button {
+  background: #bafa66;
+  width: 100%;
+}
+.backup .link {
+  background: transparent;
+}
+@media (max-width: 480px) {
+  header .row {
+    gap: 4px;
+  }
+  header button {
+    padding: 8px;
+    min-width: 40px;
+  }
+}

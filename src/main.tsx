@@ -14,6 +14,7 @@ export function Logo() {
 }
 const recovery = location.hash.includes("type=recovery");
 function App() {
+  const [code, saveCode] = useState("");
   const [user, set] = useState<Member | null>(),
     [reset, recover] = useState(recovery),
     [problem, fail] = useState("");
@@ -21,6 +22,7 @@ function App() {
     const { data } = db.auth.onAuthStateChange((event, s) => {
       if (event === "PASSWORD_RECOVERY") recover(true);
       if (!s) {
+        saveCode("");
         set(null);
         return;
       }
@@ -41,6 +43,14 @@ function App() {
           if (!r.data) {
             const { error } = await db.from("members").insert(profile);
             if (error && error.code !== "23505") throw error;
+            if (!error) {
+              const issued = await db.rpc("new_recovery_code");
+              if (
+                issued.data &&
+                (await db.auth.getSession()).data.session?.user.id === id
+              )
+                saveCode(issued.data);
+            }
           }
           if ((await db.auth.getSession()).data.session?.user.id === id)
             set(profile);
@@ -61,7 +71,7 @@ function App() {
   return reset ? (
     <Auth reset done={() => recover(false)} />
   ) : user ? (
-    <Studio key={user.id} me={user} />
+    <Studio key={user.id} me={user} initialCode={code} />
   ) : user === undefined ? (
     <main>연습실을 열고 있어요…</main>
   ) : (
@@ -71,6 +81,7 @@ function App() {
 function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
   const [mode, change] = useState(reset ? "새 비밀번호 설정" : "로그인"),
     [show, eye] = useState(false),
+    [mail, setMail] = useState(false),
     [letters, setLetters] = useState(false),
     [teacher, role] = useState(false),
     [busy, wait] = useState(false),
@@ -79,6 +90,7 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
     forgot = mode === "비밀번호 찾기",
     login = mode === "로그인";
   function go(m: string) {
+    setMail(false);
     setLetters(false);
     eye(false);
     change(m);
@@ -109,6 +121,27 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
             wait(true);
             tell("");
             try {
+              if (forgot && !mail) {
+                const recoveryCode = String(f.get("code"))
+                  .replace(/[-\s]/g, "")
+                  .toLowerCase();
+                const result = await db.functions.invoke("recover-practice", {
+                  body: { email, code: recoveryCode, password },
+                });
+                if (result.error || !result.data?.ok) {
+                  tell(
+                    result.error?.context?.status === 400
+                      ? "이메일과 복구 코드를 확인해 주세요. 이미 사용한 코드는 다시 쓸 수 없어요."
+                      : "복구 요청을 완료하지 못했습니다. 새 비밀번호로 로그인을 확인해 주세요.",
+                  );
+                  return;
+                }
+                go("로그인");
+                tell(
+                  "비밀번호가 변경됐습니다. 로그인 후 열쇠 버튼에서 새 복구 코드를 발급하세요.",
+                );
+                return;
+              }
               const res = reset
                 ? await db.auth.updateUser({ password })
                 : forgot
@@ -120,7 +153,6 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
                         email,
                         password,
                         options: {
-                          emailRedirectTo: location.origin,
                           data: {
                             teacher,
                             nickname: String(f.get("name")).trim(),
@@ -130,7 +162,12 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
                     : await db.auth.signInWithPassword({ email, password });
               if (res.error) throw res.error;
               if (reset) done?.();
-              else if (forgot || join) {
+              else if (join) {
+                if (!(await db.auth.getSession()).data.session)
+                  tell(
+                    "가입을 완료하지 못했습니다. 로그인 또는 계정 복구를 시도하세요.",
+                  );
+              } else if (forgot) {
                 go("로그인");
                 tell("이메일로 전송된 링크를 확인해 주세요.");
               }
@@ -147,9 +184,11 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
             {login
               ? "보컬 연습실에 오신 것을 환영합니다."
               : join
-                ? "연습실에서 사용할 정보를 입력해 주세요."
+                ? "이메일을 아이디로 사용합니다. 인증 없이 바로 가입돼요."
                 : forgot
-                  ? "재설정 링크를 받을 이메일을 입력해 주세요."
+                  ? mail
+                    ? "메일 발송이 가능한 팀 계정만 이용할 수 있어요."
+                    : "가입 이메일과 일회용 복구 코드로 비밀번호를 변경하세요."
                   : "새로운 비밀번호를 입력해 주세요."}
           </p>
           {join && (
@@ -187,9 +226,20 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
               </div>
             </label>
           )}
-          {!forgot && (
+          {forgot && !mail && (
             <label>
-              비밀번호
+              복구 코드
+              <input
+                name="code"
+                autoComplete="off"
+                required
+                placeholder="보관한 일회용 코드"
+              />
+            </label>
+          )}
+          {(!forgot || !mail) && (
+            <label>
+              {forgot || reset ? "새 비밀번호" : "비밀번호"}
               <div className="field">
                 <LockKeyhole />
                 <input
@@ -247,9 +297,27 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
           )}
           {info && <p role="alert">{info}</p>}
           <button disabled={busy} className="primary full">
-            {busy ? "처리 중…" : forgot ? "재설정 링크 보내기" : mode}
+            {busy
+              ? "처리 중…"
+              : forgot
+                ? mail
+                  ? "재설정 링크 보내기"
+                  : "비밀번호 변경"
+                : mode}
             <ArrowRight />
           </button>
+          {forgot && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                setMail(!mail);
+                tell("");
+              }}
+            >
+              {mail ? "복구 코드로 변경" : "팀 계정 이메일로 복구"}
+            </button>
+          )}
           {!reset && (
             <footer>
               {login

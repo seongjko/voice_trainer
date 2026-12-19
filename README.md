@@ -1,5 +1,7 @@
 # Vocalog · 보컬 연습실
 
+가입할 때 이메일은 인증하지 않은 로그인 ID로 사용한다. 주소 소유자나 선생님의 신원이 확인됐다는 의미는 아니다. 이름과 역할을 선택하고 숫자 6자리 비밀번호로 가입하면 바로 로그인된다. 최초 가입 화면에 표시되는 일회용 복구 코드를 비밀번호 관리자에 저장한다. 로그인 후 상단 열쇠 버튼에서 코드를 다시 발급하면 이전 코드는 무효가 된다. **비밀번호를 잊으셨나요?** 에서 이메일, 복구 코드와 새 비밀번호를 입력한다. 복구를 마친 뒤 새 코드를 발급한다. 코드와 로그인 세션이 모두 없고 메일도 받을 수 없으면 자동 복구할 수 없다.
+
 로그인하면 **내 녹음**에서 바로 녹음하거나 파일을 저장할 수 있다. 개인 메모는 본인에게만 보인다. 녹음 제목과 저장할 때 쓴 메모는 녹음과 같은 범위로 공유한다.
 
 1. 수강생은 **선생님 연결**에서 등록된 선생님의 이름을 선택하고 **연결하기**를 누른다. 수락 전에는 요청을 취소할 수 있다.
@@ -32,7 +34,8 @@ npm run build
 1. 빈 환경 복원 시 Vault에 vocal_url(끝 슬래시 없는 Supabase URL), vocal_service(서버 전용 service_role JWT)를 등록한다. 키 회전 시 Vault도 갱신한다. pg_cron, pg_net, Vault가 필요하다.
 2. supabase/migrations의 SQL을 파일명 순서대로 적용한다. 기존 환경에서는 새 버전만 적용한다. 최종 정책은 클라이언트의 Storage 직접 읽기를 전부 차단한다.
 3. supabase functions deploy vocal-audio --project-ref PROJECT_REF 로 배포한다. config.toml에서 게이트웨이의 레거시 JWT 검사를 끈다. 함수가 사용자 Authorization을 PostgREST에 전달해 RLS로 검증하고 반환된 UUID 경로만 서버 키로 읽는다. 응답을 캐시하지 않는다.
-4. Authentication → URL Configuration에서 Site URL을 실제 운영 도메인으로 설정한다. Redirect URLs에는 승인된 Preview 원점과 개발 주소(예: http://localhost:5173/)만 등록한다. 이메일 확인과 비밀번호 재설정 링크를 두 환경에서 점검한다. 기본 이메일 발송은 프로젝트 팀 주소와 전송량에 제한이 있을 수 있다. 외부 사용자 초대 전 기존 SMTP 설정을 확인한다.
+4. Authentication → URL Configuration에서 Site URL을 실제 운영 도메인으로 설정한다. Redirect URLs에는 승인된 Preview 원점과 개발 주소(예: http://localhost:5173/)만 등록한다. Email 제공자의 Confirm email을 끈다. 기본 메일 발송은 팀 주소만 허용하므로 일반 가입과 복구에 사용하지 않는다. 기존 팀 계정은 메일 재설정이 가능하다.
+   supabase functions deploy recover-practice --project-ref PROJECT_REF 로 복구 함수를 배포한다. 함수는 로그인 없이 호출되며 일회용 복구 코드와 이메일로 DB에서 사용자 ID를 결정한다. 복구 코드는 해시로만 보관하고 비밀번호 변경 요청 직전에 소모한다. 관리자 키와 복구 정보를 로그에 남기지 않는다.
 5. Cron의 vocal-cleanup은 매분 만료, 삭제, 연결 해제, 미완료 업로드(1시간)를 정리한다. 루트 녹음이 사라지면 피드백도 정리된다. API가 성공해 객체가 사라진 뒤 DB 행을 지운다. 실패 시 다음 실행에서 재시도한다. cron.job_run_details 및 net._http_response에서 상태 코드와 오류를 점검한다. 이미 다운로드된 사본은 회수할 수 없다.
 
 ## Vercel
@@ -44,3 +47,5 @@ GitHub의 seongjko/voice_trainer 저장소와 연결된 seongjko_voice_trainer �
 개발 서버 실행 후 Chromium이 설치된 환경에서 npm test를 실행한다. CHROME으로 실행 파일 경로, APP_URL로 테스트 URL을 지정할 수 있다. 390, 768, 1440px에서 인증 양식과 가로 넘침을 검사한다.
 
 실제 API 테스트는 격리된 시험 프로젝트에서만 실행한다. 위 공개 환경변수와 TEST_SERVICE_KEY를 셸 환경에 안전하게 주입한 뒤 python tests/live.py를 실행한다. 임시 사용자 세 명을 생성하고 이메일 발송 없이 가입 토큰 검증, 로그인, 개인 녹음, 연결 요청·수락과 해제, 업로드, 피드백, 타인 차단, 만료를 확인한다. RUN_UI=1을 함께 설정하면 로컬 개발 서버에서 Chromium 가상 마이크 테스트도 수행한다. 테스트가 만든 계정과 행만 정리하며 남은 객체는 Cron이 제거한다. 실제 이메일 수신, iPhone Safari 및 Android Chrome의 권한 거부, 통화 중단, 재생은 실기기로 점검한다.
+
+APP_URL과 위 테스트 환경변수를 설정하고 node tests/recovery.mjs를 실행하면 임시 계정으로 즉시 가입, 복구, 재로그인과 코드 재사용 차단을 검증한다.

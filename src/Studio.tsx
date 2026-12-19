@@ -1,3 +1,4 @@
+import Recovery from "./Recovery";
 import { useState, useEffect } from "react";
 import {
   CalendarDays,
@@ -41,7 +42,13 @@ function beginEditor() {
     document.getElementById("detail")?.scrollIntoView({ block: "start" }),
   );
 }
-export default function Studio({ me }: { me: Member }) {
+export default function Studio({
+  me,
+  initialCode,
+}: {
+  me: Member;
+  initialCode: string;
+}) {
   const [people, members] = useState<Member[]>([me]),
     [rooms, pairs] = useState<Room[]>([]),
     [posts, list] = useState<Post[]>([]),
@@ -266,7 +273,10 @@ export default function Studio({ me }: { me: Member }) {
       <header>
         <Logo />
         <div className="row">
-          {me.nickname} · {me.teacher ? "선생님" : "수강생"}
+          <span>
+            {me.nickname} · {me.teacher ? "선생님" : "수강생"}
+          </span>
+          <Recovery initial={initialCode} />
           <button
             aria-label="로그아웃"
             onClick={() =>
