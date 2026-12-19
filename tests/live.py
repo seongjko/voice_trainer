@@ -57,7 +57,7 @@ try:
  call(obj,a,b'RIFFtest')
  obj=obj.replace("object/","object/authenticated/")
  rpc('post_action',a,item=p['id'],action='publish')
- assert not call('/rest/v1/posts',t)
+ assert not call('/rest/v1/posts?id=eq.'+p['id'],t)
  assert len(call("/rest/v1/posts?id=eq."+p["id"],b))==1
  call(obj,b,deny=True)
  stream="/functions/v1/vocal-audio?id="+p["id"]

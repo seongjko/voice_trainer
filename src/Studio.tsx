@@ -69,12 +69,13 @@ export default function Studio({
     (me.teacher ? r.tutor : r.pupil) === me.id;
   const rooms = connections.filter(inMode);
   const sharing = connections.filter((r) => r.pupil === me.id);
-  const room = rooms.find((r) => r.id === rid) ?? {
-    id: me.id,
-    tutor: me.id,
-    pupil: me.id,
-    accepted_at: "",
-  };
+  const room = rooms.find((r) => r.id === rid) ??
+    (me.teacher ? rooms[0] : undefined) ?? {
+      id: me.id,
+      tutor: me.id,
+      pupil: me.id,
+      accepted_at: "",
+    };
   const home = room.id === me.id;
   const roots = posts.filter(
     (p) =>
@@ -105,6 +106,11 @@ export default function Studio({
         ? "어드민 학생"
         : "어드민 선생님"
       : name(me.teacher ? r.pupil : r.tutor);
+  const answered = new Set(
+    posts
+      .filter((p) => p.parent && p.author === me.id && p.room !== me.id)
+      .map((p) => p.parent),
+  );
   const unread = (p: Post) => !p.seen && p.author !== me.id;
   async function run(work: () => Promise<unknown>) {
     try {
@@ -130,7 +136,13 @@ export default function Studio({
     members(m.data!);
     pairs(r.data!);
     list(p.data!);
-    select((old) => (r.data!.some((x) => x.id === old) ? old : ""));
+    select((old) =>
+      r.data!.some((x) => inMode(x) && x.id === old)
+        ? old
+        : me.teacher
+          ? r.data!.find(inMode)?.id || ""
+          : "",
+    );
   }
   function change(task: () => PromiseLike<{ error: unknown }>) {
     wait(true);
@@ -343,9 +355,15 @@ export default function Studio({
       </header>
       <main>
         <div className="between">
-          <h2>내 연습실</h2>
+          <h2>{me.teacher ? "내 강의실" : "내 연습실"}</h2>
           <button
-            className="primary"
+            className={me.teacher ? "request-icon" : "primary"}
+            aria-label={
+              me.teacher
+                ? "연결 요청" + (requests.length ? " " + requests.length : "")
+                : undefined
+            }
+            title={me.teacher ? "연결 요청" : undefined}
             aria-expanded={invite}
             onClick={() => {
               show(!invite);
@@ -354,7 +372,11 @@ export default function Studio({
             }}
           >
             <UserPlus />
-            {me.teacher ? "연결 요청 " + requests.length : "선생님 연결"}
+            {me.teacher
+              ? requests.length > 0 && (
+                  <span className="request-count">{requests.length}</span>
+                )
+              : "선생님 연결"}
           </button>
         </div>
         {error && <p role="alert">{error}</p>}
@@ -485,262 +507,350 @@ export default function Studio({
             )}
           </section>
         )}
-        <div className="grid" key={room.id}>
-          <aside className="panel">
-            <button
-              disabled={!!edit}
-              className={home ? "active" : ""}
-              onClick={() => select("")}
-            >
-              내 녹음{" "}
-              {posts.some((p) => p.room === me.id && unread(p)) ? "●" : ""}
-            </button>
-            <div className="connections">
-              <h3>
-                <Users />
-                {me.teacher ? "수강생" : "선생님"} <span>{rooms.length}명</span>
-              </h3>
-              {!rooms.length && (
-                <small>
-                  {me.teacher
-                    ? "요청을 수락하면 수강생이 표시돼요."
-                    : "지금은 나만 볼 수 있어요."}
-                </small>
-              )}
-            </div>
-            {rooms.map((r) => (
-              <button
-                key={r.id}
-                disabled={!!edit}
-                className={r.id === rid ? "active" : ""}
-                onClick={() => select(r.id)}
-              >
-                {peer(r)}{" "}
-                {posts.some(
-                  (p) =>
-                    (p.room === r.id || (p.room === r.pupil && me.teacher)) &&
-                    unread(p),
-                )
-                  ? "●"
-                  : ""}
-              </button>
-            ))}
-            {!home && (
-              <button
-                className="link"
-                disabled={busy || !!edit}
-                onClick={() =>
-                  confirm(
-                    "연결을 해제할까요? 개인 녹음은 유지되며 둘 사이의 피드백과 직접 공유한 파일은 삭제됩니다.",
-                  ) && change(() => db.from("pairs").delete().eq("id", room.id))
-                }
-              >
-                연결 해제
-              </button>
-            )}
-          </aside>
-          <section
-            className="panel library"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (!edit && e.dataTransfer.files[0]) {
-                drop(e.dataTransfer.files[0]);
-                beginEditor();
-                write("new");
-              }
-            }}
+        {me.teacher && !rooms.length ? (
+          <section className="panel no-pupils">
+            <Users />
+            <h3>아직 연결된 수강생이 없어요</h3>
+            <p>
+              {requests.length
+                ? "오른쪽 위에서 연결 요청을 확인하세요."
+                : "수강생이 연결을 요청하면 오른쪽 위에 알림이 표시돼요."}
+            </p>
+          </section>
+        ) : (
+          <div
+            className={me.teacher ? "grid classroom" : "grid"}
+            key={me.teacher ? "class" : room.id}
           >
-            <div className="between">
-              <h3>
-                {home ? "나의 연습" : peer(room)}{" "}
-                <span className="total">{roots.length}</span>
-              </h3>
-              <button
-                aria-label="새로고침"
-                className="link"
-                onClick={() => run(refresh)}
-              >
-                <RefreshCw />
-              </button>
-            </div>
-            <div className="actions">
-              <button
-                className="primary"
-                disabled={!!edit}
-                onClick={() => {
-                  drop(undefined);
-                  write("new");
-                  beginEditor();
-                }}
-              >
-                <Mic />
-                녹음
-              </button>
-              <button
-                disabled={!!edit}
-                onClick={() => document.getElementById("audio-picker")?.click()}
-              >
-                <Upload />
-                파일 업로드
-              </button>
-              <input
-                hidden
-                id="audio-picker"
-                type="file"
-                accept="audio/*,.m4a,.webm,.mp4"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) {
-                    drop(file);
-                    write("new");
-                    beginEditor();
-                  }
-                }}
-              />
-            </div>
-            {home && sharing.length > 0 && (
-              <small>
-                새 연습은{" "}
-                {sharing
-                  .map((r) => (r.tutor === me.id ? "어드민" : name(r.tutor)))
-                  .join(", ")}{" "}
-                선생님과 공유돼요.
-              </small>
-            )}
-            {!roots.length && <p>첫 연습을 녹음해 보세요.</p>}
-            {roots.map((p) => {
-              const replies = posts.filter(
-                (x) => x.parent === p.id && (home || x.room === room.id),
-              );
-              const days = Math.ceil(
-                (Date.parse(p.expires!) - Date.now()) / 86400000,
-              );
-              const privateOnly = home && !viewers(p).length;
-              const fresh = [p, ...replies].some(unread);
-              const feedback = replies.filter((x) => x.room !== me.id).length;
-              return (
+            <aside className="panel">
+              {!me.teacher && (
                 <button
                   disabled={!!edit}
-                  className={"item " + (p === current ? "active" : "")}
-                  key={p.id}
-                  onClick={() => {
-                    open(p.id);
-                    setTimeout(() =>
-                      document
-                        .getElementById("detail")
-                        ?.scrollIntoView({ block: "nearest" }),
-                    );
-                  }}
+                  className={home ? "active" : ""}
+                  onClick={() => select("")}
                 >
-                  <span className="track-icon">
-                    <AudioLines />
-                    {fresh && <i aria-label="새 소식" />}
-                  </span>
-                  <span className="track-info">
-                    <b>
-                      <time dateTime={p.created}>
-                        {practiceDate.format(new Date(p.created))}
-                      </time>
-                    </b>
-                    <span className="track-meta">
-                      {privateOnly ? (
-                        <span>
-                          <LockKeyhole />
-                          나만 보기
-                        </span>
-                      ) : (
-                        <span>
-                          {p.seen ? <CheckCheck /> : <Users />}
-                          {p.seen ? "확인" : "공유 중"}
-                        </span>
-                      )}
-                      {feedback > 0 && (
-                        <span
-                          className="feedback"
-                          aria-label={`피드백 ${feedback}개`}
-                        >
-                          <MessageCircle />
-                          {feedback}
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                  <span className={days <= 2 ? "expires soon" : "expires"}>
-                    <svg viewBox="0 0 20 20" aria-hidden="true">
-                      <circle cx="10" cy="10" r="8" stroke="#e4e9e5" />
-                      <circle
-                        cx="10"
-                        cy="10"
-                        r="8"
-                        stroke="currentColor"
-                        pathLength="14"
-                        strokeDasharray={days + " 14"}
-                      />
-                    </svg>
-                    {days}일 남음
-                  </span>
-                  <ChevronRight className="chevron" />
+                  내 녹음{" "}
+                  {posts.some((p) => p.room === me.id && unread(p)) ? "●" : ""}
                 </button>
-              );
-            })}
-          </section>
-          <section className="panel" id="detail">
-            {edit === "new" ? (
-              <Editor
-                autoRecord={!initial}
-                personal={home}
-                initial={initial}
-                room={room.id}
-                done={done}
-              />
-            ) : current ? (
-              <>
-                {detail(current)}
-                {home && (
-                  <section className="journal">
-                    <h4>
-                      <NotebookPen />
-                      개인 메모{" "}
-                      <span>
-                        <LockKeyhole />
-                        나만 보기
-                      </span>
-                    </h4>
-                    {notes.map(detail)}
-                    {composer(current)}
-                  </section>
+              )}
+              <div className="connections">
+                <h3>
+                  <Users />
+                  {me.teacher ? "수강생" : "선생님"}{" "}
+                  <span>{rooms.length}명</span>
+                </h3>
+                {!rooms.length && (
+                  <small>
+                    {me.teacher
+                      ? "요청을 수락하면 수강생이 표시돼요."
+                      : "지금은 나만 볼 수 있어요."}
+                  </small>
                 )}
-                <section className="journal">
-                  <h4>
-                    <MessageCircle />
-                    {home && !me.teacher ? "선생님 피드백" : "피드백"}
-                    {feedback.length > 0 && <em>{feedback.length}</em>}
-                  </h4>
-                  {feedback.map(detail)}
-                  {home && !feedback.length && (
-                    <small>
-                      {viewers(current).length
-                        ? "아직 받은 피드백이 없어요."
-                        : "공유하지 않은 녹음이에요."}
-                    </small>
-                  )}
-                  {!home && composer(current)}
-                </section>
-              </>
-            ) : (
-              <div className="empty">
-                <AudioLines />
-                <p>
-                  녹음을 선택하면 여기에서
-                  <br />
-                  재생하고 피드백을 남길 수 있어요.
-                </p>
               </div>
+              {me.teacher ? (
+                <div className="roster">
+                  {rooms.map((r) => {
+                    const pending = posts.filter(
+                      (p) =>
+                        !p.parent &&
+                        p.author === r.pupil &&
+                        (p.room === r.id ||
+                          (p.room === r.pupil &&
+                            Date.parse(p.created) >=
+                              Date.parse(r.accepted_at))) &&
+                        !answered.has(p.id),
+                    ).length;
+                    return (
+                      <button
+                        key={r.id}
+                        aria-label={peer(r)}
+                        aria-pressed={room.id === r.id}
+                        disabled={!!edit}
+                        onClick={() => select(r.id)}
+                      >
+                        <span className="pupil-photo">
+                          <UserRound />
+                        </span>
+                        <span>
+                          {peer(r)}
+                          {pending > 0 && <small>피드백 대기 {pending}</small>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                rooms.map((r) => (
+                  <button
+                    key={r.id}
+                    disabled={!!edit}
+                    className={r.id === rid ? "active" : ""}
+                    onClick={() => select(r.id)}
+                  >
+                    {peer(r)}{" "}
+                    {posts.some(
+                      (p) =>
+                        (p.room === r.id ||
+                          (p.room === r.pupil && me.teacher)) &&
+                        unread(p),
+                    )
+                      ? "●"
+                      : ""}
+                  </button>
+                ))
+              )}
+              {!home && (
+                <button
+                  className="link"
+                  disabled={busy || !!edit}
+                  onClick={() =>
+                    confirm(
+                      "연결을 해제할까요? 개인 녹음은 유지되며 둘 사이의 피드백과 직접 공유한 파일은 삭제됩니다.",
+                    ) &&
+                    change(() => db.from("pairs").delete().eq("id", room.id))
+                  }
+                >
+                  연결 해제
+                </button>
+              )}
+            </aside>
+            <section
+              className="panel library"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (!me.teacher && !edit && e.dataTransfer.files[0]) {
+                  drop(e.dataTransfer.files[0]);
+                  beginEditor();
+                  write("new");
+                }
+              }}
+            >
+              <div className="between">
+                <h3>
+                  {me.teacher
+                    ? peer(room) + "의 연습"
+                    : home
+                      ? "나의 연습"
+                      : peer(room)}{" "}
+                  <span className="total">{roots.length}</span>
+                </h3>
+                <button
+                  aria-label="새로고침"
+                  className="link"
+                  onClick={() => run(refresh)}
+                >
+                  <RefreshCw />
+                </button>
+              </div>
+              {!me.teacher && (
+                <div className="actions">
+                  <button
+                    className="primary"
+                    disabled={!!edit}
+                    onClick={() => {
+                      drop(undefined);
+                      write("new");
+                      beginEditor();
+                    }}
+                  >
+                    <Mic />
+                    녹음
+                  </button>
+                  <button
+                    disabled={!!edit}
+                    onClick={() =>
+                      document.getElementById("audio-picker")?.click()
+                    }
+                  >
+                    <Upload />
+                    파일 업로드
+                  </button>
+                  <input
+                    hidden
+                    id="audio-picker"
+                    type="file"
+                    accept="audio/*,.m4a,.webm,.mp4"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) {
+                        drop(file);
+                        write("new");
+                        beginEditor();
+                      }
+                    }}
+                  />
+                </div>
+              )}
+              {home && sharing.length > 0 && (
+                <small>
+                  새 연습은{" "}
+                  {sharing
+                    .map((r) => (r.tutor === me.id ? "어드민" : name(r.tutor)))
+                    .join(", ")}{" "}
+                  선생님과 공유돼요.
+                </small>
+              )}
+              {!roots.length && (
+                <p>
+                  {me.teacher
+                    ? "아직 공유된 연습이 없어요."
+                    : "첫 연습을 녹음해 보세요."}
+                </p>
+              )}
+              {roots.map((p) => {
+                const replies = posts.filter(
+                  (x) => x.parent === p.id && (home || x.room === room.id),
+                );
+                const days = Math.ceil(
+                  (Date.parse(p.expires!) - Date.now()) / 86400000,
+                );
+                const privateOnly = home && !viewers(p).length;
+                const fresh = [p, ...replies].some(unread);
+                const feedback = replies.filter((x) => x.room !== me.id).length;
+                return (
+                  <button
+                    disabled={!!edit}
+                    className={"item " + (p === current ? "active" : "")}
+                    key={p.id}
+                    onClick={() => {
+                      open(p.id);
+                      setTimeout(() =>
+                        document
+                          .getElementById("detail")
+                          ?.scrollIntoView({ block: "nearest" }),
+                      );
+                    }}
+                  >
+                    <span className="track-icon">
+                      <AudioLines />
+                      {fresh && <i aria-label="새 소식" />}
+                    </span>
+                    <span className="track-info">
+                      <b>
+                        <time dateTime={p.created}>
+                          {practiceDate.format(new Date(p.created))}
+                        </time>
+                      </b>
+                      <span className="track-meta">
+                        {me.teacher ? (
+                          <span
+                            className={
+                              answered.has(p.id) ? "feedback" : "waiting"
+                            }
+                          >
+                            {answered.has(p.id) ? (
+                              <>
+                                <CheckCheck />
+                                피드백 완료
+                              </>
+                            ) : (
+                              <>
+                                <Clock3 />
+                                피드백 대기
+                              </>
+                            )}
+                          </span>
+                        ) : privateOnly ? (
+                          <span>
+                            <LockKeyhole />
+                            나만 보기
+                          </span>
+                        ) : (
+                          <span>
+                            {p.seen ? <CheckCheck /> : <Users />}
+                            {p.seen ? "확인" : "공유 중"}
+                          </span>
+                        )}
+                        {feedback > 0 && (
+                          <span
+                            className="feedback"
+                            aria-label={`피드백 ${feedback}개`}
+                          >
+                            <MessageCircle />
+                            {feedback}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span className={days <= 2 ? "expires soon" : "expires"}>
+                      <svg viewBox="0 0 20 20" aria-hidden="true">
+                        <circle cx="10" cy="10" r="8" stroke="#e4e9e5" />
+                        <circle
+                          cx="10"
+                          cy="10"
+                          r="8"
+                          stroke="currentColor"
+                          pathLength="14"
+                          strokeDasharray={days + " 14"}
+                        />
+                      </svg>
+                      {days}일 남음
+                    </span>
+                    <ChevronRight className="chevron" />
+                  </button>
+                );
+              })}
+            </section>
+            {(!me.teacher || roots.length > 0) && (
+              <section className="panel" key={room.id + "-detail"} id="detail">
+                {edit === "new" ? (
+                  <Editor
+                    autoRecord={!initial}
+                    personal={home}
+                    initial={initial}
+                    room={room.id}
+                    done={done}
+                  />
+                ) : current ? (
+                  <>
+                    {detail(current)}
+                    {home && (
+                      <section className="journal">
+                        <h4>
+                          <NotebookPen />
+                          개인 메모{" "}
+                          <span>
+                            <LockKeyhole />
+                            나만 보기
+                          </span>
+                        </h4>
+                        {notes.map(detail)}
+                        {composer(current)}
+                      </section>
+                    )}
+                    <section className="journal">
+                      <h4>
+                        <MessageCircle />
+                        {home && !me.teacher ? "선생님 피드백" : "피드백"}
+                        {feedback.length > 0 && <em>{feedback.length}</em>}
+                      </h4>
+                      {feedback.map(detail)}
+                      {home && !feedback.length && (
+                        <small>
+                          {viewers(current).length
+                            ? "아직 받은 피드백이 없어요."
+                            : "공유하지 않은 녹음이에요."}
+                        </small>
+                      )}
+                      {!home && composer(current)}
+                    </section>
+                  </>
+                ) : (
+                  <div className="empty">
+                    <AudioLines />
+                    <p>
+                      녹음을 선택하면 여기에서
+                      <br />
+                      재생하고 피드백을 남길 수 있어요.
+                    </p>
+                  </div>
+                )}
+              </section>
             )}
-          </section>
-        </div>
+          </div>
+        )}
       </main>
     </>
   );

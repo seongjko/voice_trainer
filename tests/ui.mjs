@@ -47,22 +47,11 @@ try {
     await page.locator("[name=email]").fill(process.env.UI_EMAIL);
     await page.locator("[name=password]").fill(process.env.UI_PASSWORD);
     await click("로그인");
-    await click("녹음");
-    await page.waitForTimeout(1600);
-    await click("일시정지");
-    await click("재개");
-    await page.waitForTimeout(1000);
-    await click("종료");
-    await page.locator("audio").waitFor();
-    await page.locator("audio").evaluate((a) => a.play());
-    await click("저장하기");
-    await click("재생");
-    await page.getByRole("button", { name: "일시정지" }).waitFor();
-    await click("개인 메모 작성");
-    await page.locator("textarea").fill("테스트 피드백");
-    await click("저장하기");
-    await page.getByText("테스트 피드백").waitFor();
-    console.log("audio and feedback ok");
+    await page.getByRole("heading", { name: "내 강의실" }).waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: "녹음", exact: true }).count(),
+      0,
+    );
     if (process.env.PUPIL_EMAIL) {
       const pupil = await browser.newPage({
         viewport: { width: 390, height: 844 },
@@ -74,6 +63,22 @@ try {
       const press = (name) =>
         pupil.getByRole("button", { name, exact: true }).click();
       await press("로그인");
+      await press("녹음");
+      await pupil.waitForTimeout(1600);
+      await press("일시정지");
+      await press("재개");
+      await pupil.waitForTimeout(1000);
+      await press("종료");
+      await pupil.locator("audio").waitFor();
+      await pupil.locator("audio").evaluate((a) => a.play());
+      await press("저장하기");
+      await press("재생");
+      await pupil.getByRole("button", { name: "일시정지" }).waitFor();
+      await press("개인 메모 작성");
+      await pupil.locator("textarea").fill("테스트 피드백");
+      await press("저장하기");
+      await pupil.getByText("테스트 피드백").waitFor();
+      console.log("audio and feedback ok");
       await press("선생님 연결");
       await press("테스트0 선생님");
       await press("연결하기");
