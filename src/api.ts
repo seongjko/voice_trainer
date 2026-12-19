@@ -3,7 +3,12 @@ const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const db = createClient(url, key);
 export type Member = { id: string; nickname: string; teacher: boolean };
-export type Room = { id: string; tutor: string; pupil: string };
+export type Room = {
+  accepted_at: string;
+  id: string;
+  tutor: string;
+  pupil: string;
+};
 export type Post = {
   id: string;
   room: string;

@@ -382,3 +382,14 @@ a {
     padding: 10px 6px;
   }
 }
+.contact {
+  padding: 12px 0;
+  border-top: 1px solid #eee;
+  flex-wrap: wrap;
+}
+.contact .row {
+  flex-wrap: wrap;
+}
+aside.panel h3 {
+  margin-top: 24px;
+}

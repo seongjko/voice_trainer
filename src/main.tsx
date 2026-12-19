@@ -164,7 +164,7 @@ function Auth({ reset = false, done }: { reset?: boolean; done?: () => void }) {
                 ))}
               </div>
               <label>
-                이름
+                {teacher ? "이름 (선생님 목록에 표시됩니다)" : "이름"}
                 <input name="name" pattern=".*\S.*" required maxLength={40} />
               </label>
             </>

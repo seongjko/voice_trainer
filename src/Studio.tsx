@@ -32,18 +32,37 @@ export default function Studio({ me }: { me: Member }) {
     [edit, write] = useState(""),
     [error, warn] = useState(""),
     [invite, show] = useState(false),
-    [code, issue] = useState(""),
-    [token, input] = useState(""),
+    [requests, setRequests] = useState<Pick<Room, "tutor" | "pupil">[]>([]),
+    [choice, choose] = useState(""),
+    [busy, wait] = useState(false),
     [initial, drop] = useState<File>();
-  const room = rid ? rooms.find((r) => r.id === rid) : rooms[0],
-    all = posts.filter(
-      (p) =>
-        p.room === room?.id &&
-        (!p.expires || Date.parse(p.expires) > Date.now()),
-    ),
-    roots = all.filter((p) => !p.parent),
-    current = roots.find((p) => p.id === pid),
-    thread = all.filter((p) => p.parent === pid).reverse();
+  const room = rooms.find((r) => r.id === rid) ?? {
+    id: me.id,
+    tutor: me.id,
+    pupil: me.id,
+    accepted_at: "",
+  };
+  const home = room.id === me.id;
+  const roots = posts.filter(
+    (p) =>
+      !p.parent &&
+      (p.room === room.id ||
+        (!home &&
+          p.room === room.pupil &&
+          Date.parse(p.created) >= Date.parse(room.accepted_at))) &&
+      Date.parse(p.expires!) > Date.now(),
+  );
+  const current = roots.find((p) => p.id === pid);
+  const thread = posts
+    .filter((p) => p.parent === pid && (home || p.room === room.id))
+    .reverse();
+  const teachers = people.filter((p) => p.teacher && p.id !== me.id);
+  const viewers = (p: Post) =>
+    rooms.filter(
+      (r) =>
+        r.pupil === p.room &&
+        Date.parse(r.accepted_at) <= Date.parse(p.created),
+    );
   const name = (id: string) => people.find((x) => x.id === id)?.nickname;
   const peer = (r: Room) => name(me.teacher ? r.pupil : r.tutor);
   const unread = (p: Post) => !p.seen && p.author !== me.id;
@@ -56,18 +75,28 @@ export default function Studio({ me }: { me: Member }) {
     }
   }
   async function refresh() {
-    const [m, r, p] = await Promise.all([
-      db.from("members").select(),
+    const [m, r, p, pending] = await Promise.all([
+      db.from("members").select().order("nickname"),
       db.from("pairs").select().order("id"),
       db.from("posts").select().order("created", { ascending: false }),
+      db.from("requests").select(),
     ]);
     if (m.error || r.error || p.error) throw m.error || r.error || p.error;
+    if (pending.error) throw pending.error;
+    setRequests(pending.data!);
     members(m.data!);
     pairs(r.data!);
     list(p.data!);
-    select((old) =>
-      r.data!.some((x) => x.id === old) ? old : r.data![0]?.id || "",
-    );
+    select((old) => (r.data!.some((x) => x.id === old) ? old : ""));
+  }
+  function change(task: () => PromiseLike<{ error: unknown }>) {
+    wait(true);
+    void run(async () => {
+      const result = await task();
+      if (result.error) throw result.error;
+      choose("");
+      await refresh();
+    }).finally(() => wait(false));
   }
   useEffect(() => {
     const load = () => {
@@ -112,7 +141,10 @@ export default function Studio({ me }: { me: Member }) {
         <div className="between">
           <small>
             {name(p.author)} · {date(p)}{" "}
-            {p.author === me.id && (p.seen ? " · 확인" : " · 미확인")}
+            {home &&
+              p.author === me.id &&
+              (!p.parent && viewers(p).length ? " · 공유 중" : " · 나만 보기")}
+            {!home && p.author === me.id && (p.seen ? " · 확인" : " · 미확인")}
           </small>
           {p.author === me.id && (
             <button
@@ -166,188 +198,303 @@ export default function Studio({ me }: { me: Member }) {
       <main>
         <div className="between">
           <h2>내 연습실</h2>
-          <button className="primary" onClick={() => show(!invite)}>
+          <button
+            className="primary"
+            aria-expanded={invite}
+            onClick={() => {
+              show(!invite);
+              choose("");
+              void run(refresh);
+            }}
+          >
             <UserPlus />
-            연결하기
+            {me.teacher ? "연결 요청 " + requests.length : "선생님 연결"}
           </button>
         </div>
         {error && <p role="alert">{error}</p>}
-        {(invite || !rooms.length) && (
+        {invite && (
           <section className="panel">
-            <h3>{me.teacher ? "수강생" : "선생님"}과 연결하기</h3>
-            <p>한 명이 초대 코드를 만들어 전달하고, 상대방이 입력해 주세요.</p>
-            <div className="row wrap">
-              <button
-                onClick={() => run(async () => issue(await rpc("issue")))}
-              >
-                {code ? "재발급" : "코드 만들기"}
-              </button>
-              {code && (
-                <button
-                  onClick={() => run(() => navigator.clipboard.writeText(code))}
-                >
-                  {code} 복사
-                </button>
-              )}
-              <input
-                placeholder="받은 초대 코드"
-                value={token}
-                onChange={(e) => input(e.target.value)}
-              />
-              <button
-                disabled={!token}
-                onClick={() =>
-                  run(async () => {
-                    await rpc("connect_peer", { token });
-                    input("");
-                    show(false);
-                    await refresh();
-                  })
-                }
-              >
-                연결
+            <div className="between">
+              <h3>{me.teacher ? "받은 연결 요청" : "선생님 선택"}</h3>
+              <button className="link" onClick={() => show(false)}>
+                닫기
               </button>
             </div>
+            {me.teacher ? (
+              <>
+                <p>
+                  수락한 시점부터 수강생이 새로 저장하는 녹음을 볼 수 있어요.
+                </p>
+                {!requests.length && <small>받은 요청이 없습니다.</small>}
+                {requests.map((r) => (
+                  <div className="between contact" key={r.pupil}>
+                    <b>{name(r.pupil)}</b>
+                    <div className="row">
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          change(() =>
+                            db.from("requests").delete().eq("pupil", r.pupil),
+                          )
+                        }
+                      >
+                        거절
+                      </button>
+                      <button
+                        className="primary"
+                        disabled={busy}
+                        onClick={() =>
+                          change(() =>
+                            db.rpc("accept_student", { student: r.pupil }),
+                          )
+                        }
+                      >
+                        수락
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            ) : (
+              <>
+                <p>
+                  선생님이 수락하면 이후 저장하는 녹음과 메모가 자동으로
+                  공유돼요. 이전 기록은 공개되지 않아요.
+                </p>
+                {!teachers.length && (
+                  <small>
+                    아직 등록된 선생님이 없습니다. 먼저 혼자 연습해 보세요.
+                  </small>
+                )}
+                {teachers.map((t) => {
+                  const connected = rooms.some((r) => r.tutor === t.id),
+                    pending = requests.some((r) => r.tutor === t.id);
+                  return (
+                    <div className="between contact" key={t.id}>
+                      <button
+                        className={choice === t.id ? "active" : ""}
+                        aria-pressed={choice === t.id}
+                        disabled={connected || pending || busy}
+                        onClick={() => choose(t.id)}
+                      >
+                        {t.nickname} 선생님
+                      </button>
+                      {connected ? (
+                        <small>연결됨</small>
+                      ) : pending ? (
+                        <div className="row">
+                          <small>수락 대기 중</small>
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              change(() =>
+                                db.from("requests").delete().eq("tutor", t.id),
+                              )
+                            }
+                          >
+                            요청 취소
+                          </button>
+                        </div>
+                      ) : choice === t.id ? (
+                        <button
+                          className="primary"
+                          disabled={busy}
+                          onClick={() =>
+                            change(() =>
+                              db
+                                .from("requests")
+                                .insert({ tutor: t.id, pupil: me.id }),
+                            )
+                          }
+                        >
+                          연결하기
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </>
+            )}
           </section>
         )}
-        {room && (
-          <div className="grid" key={room.id}>
-            <aside className="panel">
-              <h3>{me.teacher ? "수강생" : "선생님"} 목록</h3>
-              {rooms.map((r) => (
-                <button
-                  className={r === room ? "active" : ""}
-                  key={r.id}
-                  onClick={() => {
-                    if (edit && !confirm("작성 중인 내용을 취소할까요?"))
-                      return;
-                    done();
-                    select(r.id);
-                    open("");
-                  }}
-                >
-                  {peer(r)}{" "}
-                  {posts.some((p) => p.room === r.id && unread(p)) && "●"}
-                </button>
-              ))}
+        <div className="grid" key={room.id}>
+          <aside className="panel">
+            <button
+              disabled={!!edit}
+              className={home ? "active" : ""}
+              onClick={() => select("")}
+            >
+              내 녹음{" "}
+              {posts.some((p) => p.room === me.id && unread(p)) ? "●" : ""}
+            </button>
+            <h3>
+              {me.teacher ? "수강생" : "선생님"} {rooms.length}
+            </h3>
+            {!rooms.length && (
+              <small>
+                {me.teacher
+                  ? "요청을 수락하면 수강생이 표시돼요."
+                  : "지금은 나만 볼 수 있어요."}
+              </small>
+            )}
+            {rooms.map((r) => (
+              <button
+                key={r.id}
+                disabled={!!edit}
+                className={r.id === rid ? "active" : ""}
+                onClick={() => select(r.id)}
+              >
+                {peer(r)}{" "}
+                {posts.some(
+                  (p) =>
+                    (p.room === r.id || (p.room === r.pupil && me.teacher)) &&
+                    unread(p),
+                )
+                  ? "●"
+                  : ""}
+              </button>
+            ))}
+            {!home && (
               <button
                 className="link"
+                disabled={busy || !!edit}
                 onClick={() =>
                   confirm(
-                    "연결을 해제하면 두 사람의 공유 기록이 모두 삭제됩니다. 계속할까요?",
-                  ) &&
-                  run(async () => {
-                    const r = await db.from("pairs").delete().eq("id", room.id);
-                    if (r.error) throw r.error;
-                    done();
-                    await refresh();
-                  })
+                    "연결을 해제할까요? 개인 녹음은 유지되며 둘 사이의 피드백과 직접 공유한 파일은 삭제됩니다.",
+                  ) && change(() => db.from("pairs").delete().eq("id", room.id))
                 }
               >
                 연결 해제
               </button>
-            </aside>
-            <section
-              className="panel"
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (!edit) {
-                  drop(e.dataTransfer.files[0]);
-                  write("new");
-                }
+            )}
+          </aside>
+          <section
+            className="panel"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (!edit) {
+                drop(e.dataTransfer.files[0]);
+                write("new");
+              }
+            }}
+          >
+            <div className="between">
+              <h3>
+                {home ? "나의 연습" : peer(room)} · 녹음 {roots.length}
+              </h3>
+              <button
+                aria-label="새로고침"
+                className="link"
+                onClick={() => run(refresh)}
+              >
+                <RefreshCw />
+              </button>
+            </div>
+            <button
+              className="primary full"
+              disabled={!!edit}
+              onClick={() => {
+                write("new");
+                setTimeout(() =>
+                  document
+                    .getElementById("detail")
+                    ?.scrollIntoView({ block: "nearest" }),
+                );
               }}
             >
-              <div className="between">
-                <h3>
-                  {peer(room)} · 녹음 {roots.length}
-                </h3>
+              <Mic />
+              녹음 / 파일 업로드
+            </button>
+            {home && !me.teacher && rooms.length > 0 && (
+              <small>
+                새 연습은 {rooms.map(peer).join(", ")} 선생님과 공유돼요.
+              </small>
+            )}
+            {!roots.length && <p>첫 연습을 녹음해 보세요.</p>}
+            {roots.map((p) => {
+              const replies = posts.filter(
+                (x) => x.parent === p.id && (home || x.room === room.id),
+              );
+              return (
                 <button
-                  aria-label="새로고침"
-                  className="link"
-                  onClick={() => run(refresh)}
+                  disabled={!!edit}
+                  className={"item " + (p === current ? "active" : "")}
+                  key={p.id}
+                  onClick={() => {
+                    open(p.id);
+                    setTimeout(() =>
+                      document
+                        .getElementById("detail")
+                        ?.scrollIntoView({ block: "nearest" }),
+                    );
+                  }}
                 >
-                  <RefreshCw />
+                  <b>
+                    {[p, ...replies].some(unread) && "● "}
+                    {p.title}
+                  </b>
+                  <small>
+                    {name(p.author)} · {date(p)} · {clock(p.seconds)}
+                  </small>
+                  <small>
+                    피드백 {replies.length} ·{" "}
+                    {home && !viewers(p).length
+                      ? "나만 보기"
+                      : p.seen
+                        ? "확인"
+                        : "미확인"}{" "}
+                    ·{" "}
+                    {Math.ceil(
+                      (Date.parse(p.expires!) - Date.now()) / 86400000,
+                    )}
+                    일 남음
+                  </small>
                 </button>
-              </div>
-              <button
-                className="primary full"
-                disabled={!!edit}
-                onClick={() => {
-                  write("new");
-                  setTimeout(() =>
-                    document
-                      .getElementById("detail")
-                      ?.scrollIntoView({ block: "nearest" }),
-                  );
-                }}
-              >
-                <Mic />
-                녹음 / 파일 업로드
-              </button>
-              {!roots.length && <p>첫 녹음을 공유해 보세요.</p>}
-              {roots.map((p) => {
-                const replies = all.filter((x) => x.parent === p.id);
-                return (
-                  <button
-                    disabled={!!edit}
-                    className={"item " + (p === current ? "active" : "")}
-                    key={p.id}
-                    onClick={() => {
-                      open(p.id);
-                      setTimeout(() =>
-                        document
-                          .getElementById("detail")
-                          ?.scrollIntoView({ block: "nearest" }),
-                      );
-                    }}
-                  >
-                    <b>
-                      {[p, ...replies].some(unread) && "● "}
-                      {p.title}
-                    </b>
-                    <small>
-                      {name(p.author)} · {date(p)} · {clock(p.seconds)}
-                    </small>
-                    <small>
-                      피드백 {replies.length} · {p.seen ? "확인" : "미확인"} ·{" "}
-                      {Math.ceil(
-                        (Date.parse(p.expires!) - Date.now()) / 86400000,
-                      )}
-                      일 남음
-                    </small>
+              );
+            })}
+          </section>
+          <section className="panel" id="detail">
+            {edit === "new" ? (
+              <Editor
+                personal={home}
+                initial={initial}
+                room={room.id}
+                done={done}
+              />
+            ) : current ? (
+              <>
+                <h3>{current.title}</h3>
+                {detail(current)}
+                <h3>
+                  {home ? "메모 및 피드백" : "피드백"} {thread.length}
+                </h3>
+                {thread.map(detail)}
+                {edit ? (
+                  <Editor
+                    personal={home}
+                    room={room.id}
+                    reply={current.id}
+                    done={done}
+                  />
+                ) : (
+                  <button onClick={() => write("reply")}>
+                    {home ? "개인 메모 작성" : "피드백 작성"}
                   </button>
-                );
-              })}
-            </section>
-            <section className="panel" id="detail">
-              {edit === "new" ? (
-                <Editor initial={initial} room={room.id} done={done} />
-              ) : current ? (
-                <>
-                  <h3>{current.title}</h3>
-                  {detail(current)}
-                  <h3>피드백 {thread.length}</h3>
-                  {thread.map(detail)}
-                  {edit ? (
-                    <Editor room={room.id} reply={current.id} done={done} />
-                  ) : (
-                    <button onClick={() => write("reply")}>피드백 작성</button>
-                  )}
-                </>
-              ) : (
-                <div className="empty">
-                  <AudioLines />
-                  <p>
-                    녹음을 선택하면 여기에서
-                    <br />
-                    재생하고 피드백을 남길 수 있어요.
-                  </p>
-                </div>
-              )}
-            </section>
-          </div>
-        )}
+                )}
+              </>
+            ) : (
+              <div className="empty">
+                <AudioLines />
+                <p>
+                  녹음을 선택하면 여기에서
+                  <br />
+                  재생하고 피드백을 남길 수 있어요.
+                </p>
+              </div>
+            )}
+          </section>
+        </div>
       </main>
     </>
   );

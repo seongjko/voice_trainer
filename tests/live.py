@@ -28,12 +28,30 @@ try:
   if i==0:a=t
   if i==1:b=t
   if i==0: teacher_login=creds
+  if i==2: pupil_login=creds
  print('login ok')
- rpc('connect_peer',b,token=rpc('issue',a))
+ def practice():
+  post=rpc('compose',b,channel=users[1],heading='practice',memo='',reply=None,ext='wav',duration=1)
+  call('/storage/v1/object/vocals/'+post['path'],b,b'RIFFtest')
+  rpc('post_action',b,item=post['id'],action='publish')
+  return '/functions/v1/vocal-audio?id='+post['id']
+ before=practice()
+ call(before,a,deny=True)
+ call('/rest/v1/requests',b,dict(tutor=users[0],pupil=users[1]))
+ assert len(call('/rest/v1/requests',a))==1
+ call('/rest/v1/rpc/accept_student',b,dict(student=users[1]),deny=True)
+ call(before,a,deny=True)
+ rpc('accept_student',a,student=users[1])
+ call(before,a,deny=True)
+ after=practice()
+ assert call(after,a)==b'RIFFtest'
+ call(after,t,deny=True)
+ print('private practice, request and acceptance ok')
  room=call('/rest/v1/pairs',a)[0]['id']
  if os.environ.get("RUN_UI"):
   import subprocess
-  subprocess.run(["node","tests/ui.mjs"],env={**{k:v for k,v in os.environ.items() if "TOKEN" not in k and "SERVICE" not in k},"UI_EMAIL":teacher_login["email"],"UI_PASSWORD":teacher_login["password"]},check=True)
+  subprocess.run(["node","tests/ui.mjs"],env={**{k:v for k,v in os.environ.items() if "TOKEN" not in k and "SERVICE" not in k},"PUPIL_EMAIL":pupil_login["email"],"PUPIL_PASSWORD":pupil_login["password"],"UI_EMAIL":teacher_login["email"],"UI_PASSWORD":teacher_login["password"]},check=True)
+  call('/rest/v1/pairs?pupil=eq.'+users[2],t,method='DELETE')
  p=rpc('compose',a,channel=room,heading='test',memo='',reply=None,ext='wav',duration=1)
  obj='/storage/v1/object/vocals/'+p['path']
  call(obj,a,b'RIFFtest')
@@ -54,6 +72,9 @@ try:
  call(obj+'?fresh=1',b,deny=True)
  call(obj,b,deny=True)
  call(stream,b,deny=True)
+ call('/rest/v1/pairs?id=eq.'+room,b,method='DELETE')
+ call(after,a,deny=True)
+ assert call(after,b)==b'RIFFtest'
  print('sharing, feedback, access, expiry ok')
 finally:
  for uid in users:

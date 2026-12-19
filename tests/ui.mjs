@@ -44,14 +44,44 @@ try {
     await click("종료");
     await page.locator("audio").waitFor();
     await page.locator("audio").evaluate((a) => a.play());
-    await click("공유하기");
+    await click("저장하기");
     await click("재생 및 다운로드");
     await page.locator("audio").evaluate((a) => a.play());
-    await click("피드백 작성");
+    await click("개인 메모 작성");
     await page.locator("textarea").fill("테스트 피드백");
-    await click("공유하기");
+    await click("저장하기");
     await page.getByText("테스트 피드백").waitFor();
     console.log("audio and feedback ok");
+    if (process.env.PUPIL_EMAIL) {
+      const pupil = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+      });
+      pupil.setDefaultTimeout(15000);
+      await pupil.goto(process.env.APP_URL || "http://127.0.0.1:5173");
+      await pupil.locator("[name=email]").fill(process.env.PUPIL_EMAIL);
+      await pupil.locator("[name=password]").fill(process.env.PUPIL_PASSWORD);
+      const press = (name) =>
+        pupil.getByRole("button", { name, exact: true }).click();
+      await press("로그인");
+      await press("선생님 연결");
+      await press("테스트0 선생님");
+      await press("연결하기");
+      await pupil.getByText("수락 대기 중").waitFor();
+      await page.bringToFront();
+      await page.getByRole("button", { name: /연결 요청/ }).click();
+      await page
+        .locator(".contact")
+        .filter({ hasText: "테스트2" })
+        .getByText("수락", { exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "테스트2", exact: true })
+        .waitFor();
+      await pupil.bringToFront();
+      await press("새로고침");
+      await pupil.getByText("연결됨", { exact: true }).waitFor();
+      console.log("teacher directory and approval ok");
+    }
   }
 } finally {
   await browser.close();

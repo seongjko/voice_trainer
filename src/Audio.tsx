@@ -89,11 +89,13 @@ export function Remote({ post }: { post: Post }) {
   );
 }
 export default function Editor({
+  personal = false,
   room,
   reply,
   done,
   initial,
 }: {
+  personal?: boolean;
   room: string;
   reply?: string;
   done: (id?: string) => void;
@@ -275,7 +277,15 @@ export default function Editor({
           void load(e.dataTransfer.files[0]);
       }}
     >
-      <h3>{reply ? "피드백 작성" : "새 녹음 공유"}</h3>
+      <h3>
+        {personal
+          ? reply
+            ? "개인 메모"
+            : "새 연습 녹음"
+          : reply
+            ? "피드백 작성"
+            : "새 녹음 공유"}
+      </h3>
       {state ? (
         <>
           <h2>{clock(time)}</h2>
@@ -354,7 +364,13 @@ export default function Editor({
           <small>파일을 끌어 놓거나 선택하세요 · 최대 50MB</small>
           <textarea
             maxLength={4000}
-            placeholder={reply ? "피드백을 입력하세요" : "메모 (선택)"}
+            placeholder={
+              personal && reply
+                ? "나만 볼 수 있는 메모"
+                : reply
+                  ? "피드백을 입력하세요"
+                  : "메모 (선택)"
+            }
             value={body}
             onChange={(e) => note(e.target.value)}
           />
@@ -366,7 +382,13 @@ export default function Editor({
             }
             onClick={send}
           >
-            {busy ? progress + "%" : error ? "다시 시도" : "공유하기"}
+            {busy
+              ? progress + "%"
+              : error
+                ? "다시 시도"
+                : personal
+                  ? "저장하기"
+                  : "공유하기"}
           </button>
         </>
       )}
