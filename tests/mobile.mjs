@@ -266,7 +266,13 @@ try {
   await first.getByText("나만 보기", { exact: true }).last().waitFor();
   await first.locator(".mark-surface").click();
   assert(
-    Math.abs(Number(await first.getByLabel("시작(초)").inputValue()) - 250) < 4,
+    Math.abs(
+      Number(
+        await first.locator(".mark-surface").getAttribute("aria-valuenow"),
+      ) /
+        1000 -
+        250,
+    ) < 4,
   );
   await first.getByText("취소").click();
   const line = first.locator(".pitch-playhead");
@@ -309,13 +315,23 @@ try {
       parseFloat(document.querySelector(".pitch-playhead").style.left) >= 84,
   );
   await first.getByText("개인 메모 표시").click();
-  await first.getByLabel("시작(초)").fill("420");
-  await first.getByLabel("끝(초)").fill("420.5");
+  const slider = first.getByLabel("앞뒤 재생 시간");
+  assert.equal(await slider.inputValue(), "2");
+  await slider.fill("1");
+  const center =
+    Number(await first.locator(".mark-surface").getAttribute("aria-valuenow")) /
+    1000;
   await first.getByLabel("선택한 부분 듣기").click();
-  await page.waitForFunction(() => {
+  await page.waitForFunction((t) => {
     const audio = document.querySelector(".deck audio");
-    return audio.paused && Math.abs(audio.currentTime - 420.5) < 0.05;
-  });
+    return (
+      !audio.paused && audio.currentTime >= t - 1.01 && audio.currentTime < t
+    );
+  }, center);
+  await page.waitForFunction((t) => {
+    const audio = document.querySelector(".deck audio");
+    return audio.paused && Math.abs(audio.currentTime - t - 1) < 0.05;
+  }, center);
   await first.locator(".mark-detail").getByText("취소").click();
   await detail.screenshot({ path: "/tmp/detail390.png" });
   const dl = page.waitForEvent("download");

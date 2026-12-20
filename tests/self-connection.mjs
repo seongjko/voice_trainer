@@ -213,10 +213,18 @@ try {
   const rect = await surface.boundingBox();
   await page.mouse.move(rect.x + rect.width * 0.6, rect.y + 30);
   await page.mouse.down();
-  await page.mouse.move(rect.x + rect.width * 0.3, rect.y + 30);
+  const pin = page.locator(".draft-pin");
+  const before = await pin.boundingBox();
+  await page.mouse.move(rect.x + rect.width * 0.3, rect.y + 30, { steps: 8 });
+  const moved = await pin.boundingBox();
+  assert(moved.x < before.x && moved.y > before.y);
   await page.mouse.up();
-  assert(Number(await page.getByLabel("시작(초)").inputValue()) < 10);
-  assert(Number(await page.getByLabel("끝(초)").inputValue()) > 17);
+  await page.mouse.move(rect.x + 10, rect.y + 15);
+  assert.deepEqual(await pin.boundingBox(), moved);
+  assert.equal(
+    await page.locator(".mark-band, .mark-detail input[type=number]").count(),
+    0,
+  );
   await page.getByLabel("음정 질문").fill("여기서 조이나요?");
   await click("질문 저장");
   await page.locator(".mark-pin").waitFor();
@@ -224,7 +232,10 @@ try {
   await page.locator(".mark-pin").click();
   await click("이 질문에 답하기");
   await click("잘했어요");
-  await click("공명");
+  assert.doesNotMatch(
+    await page.locator("form.mark-detail").innerText(),
+    /태그|1:1 게시판|시작\(초\)|끝\(초\)/,
+  );
   await page.getByLabel("음정 피드백").fill("이 느낌을 기억해요");
   await page
     .locator("form.mark-detail")
@@ -237,10 +248,17 @@ try {
   await click("피드백 저장");
   await page.locator(".mark-body.good").waitFor();
   assert.equal(data.posts[0].responds_to, "ask");
+  assert.equal(data.posts[0].start_ms, data.posts[0].end_ms);
+  assert(Math.abs(data.posts[0].start_ms - 9000) < 200);
   await click("학생 모드로 전환");
   await click("어드민 선생님");
   await page.locator(".mark-pin").click();
-  assert.match(await page.locator(".mark-body.good").innerText(), /공명/);
+  assert.match(
+    await page.locator(".mark-body.good").innerText(),
+    /이 느낌을 기억해요/,
+  );
+  await page.getByLabel("앞뒤 재생 시간").fill("5");
+  await page.getByText("앞뒤 5초씩").waitFor();
   await page.locator(".recording").screenshot({ path: "/tmp/mark-result.png" });
   console.log("Admin self-connection UI passed");
 } finally {

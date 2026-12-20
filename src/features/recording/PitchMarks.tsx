@@ -1,8 +1,8 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { MapPinPlus, Play, X } from "lucide-react";
 import { db, message } from "../../api";
-import { MARK_RATINGS, MARK_TAGS } from "../../config";
+import { MARK_RATINGS, MARK_PLAYBACK } from "../../config";
 import type { StudioModel } from "../studio/useStudio";
 import type { Post } from "../../types/studio";
 
@@ -75,36 +75,24 @@ export function PitchMarks({
 
   const [editing, edit] = useState(false);
   const [target, reply] = useState<Marked>();
-  const [start, from] = useState("0"),
-    [end, to] = useState("");
+  const [point, setPoint] = useState(0);
+  const [seconds, setSeconds] = useState(MARK_PLAYBACK.initial);
   const [rating, rate] = useState<Rating>("correct");
-  const [tags, tag] = useState<string[]>([]);
   const [memo, write] = useState("");
   const [sending, wait] = useState(false);
   const [error, warn] = useState("");
-  const drag = useRef<number | null>(null);
-  const span = {
-    start: Math.round(Number(start) * 1000),
-    end: Math.round(Number(end || start) * 1000),
-  };
-  const valid =
-    start !== "" &&
-    span.start >= 0 &&
-    span.end >= span.start &&
-    span.end <= total;
-  function setSpan(a: number, b = a) {
-    from(String(Math.min(a, b) / 1000));
-    to(a === b ? "" : String(Math.max(a, b) / 1000));
-  }
+  // Preserve the original limits when answering a legacy range.
+  const span = target?.mark ?? { start: point, end: point };
   function begin(question?: Marked) {
-    const point = Math.min(total, Math.round(position * 1000));
-    setSpan(question?.mark.start ?? point, question?.mark.end ?? point);
-    jump((question?.mark.start ?? point) / 1000);
+    const ms =
+      question?.mark.start ?? Math.min(total, Math.round(position * 1000));
+    setPoint(ms);
+    jump(ms / 1000);
     reply(question);
     edit(true);
     warn("");
     write("");
-    tag([]);
+
     rate("correct");
   }
   function at(e: PointerEvent<HTMLDivElement>) {
@@ -113,13 +101,50 @@ export function PitchMarks({
       total * Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)),
     );
   }
+  function move(ms: number) {
+    setPoint(ms);
+    jump(ms / 1000);
+  }
+  function playback(range: Span) {
+    const padding = seconds * 1000;
+    return (
+      <div className="mark-playback">
+        <label>
+          <span>앞뒤 {seconds}초씩</span>
+          <input
+            type="range"
+            min={MARK_PLAYBACK.min}
+            max={MARK_PLAYBACK.max}
+            step={1}
+            value={seconds}
+            aria-label="앞뒤 재생 시간"
+            aria-valuetext={`앞뒤 ${seconds}초씩`}
+            onChange={(e) => setSeconds(e.currentTarget.valueAsNumber)}
+          />
+        </label>
+        <button
+          type="button"
+          aria-label="선택한 부분 듣기"
+          onClick={() =>
+            listen({
+              start: Math.max(0, range.start - padding),
+              end: Math.min(total, range.end + padding),
+            })
+          }
+        >
+          <Play />
+          듣기
+        </button>
+      </div>
+    );
+  }
   function open(p: Marked) {
     select(p.id);
     jump(p.mark.start / 1000);
     void m.acknowledge([post, p, ...(responses.get(p.id) ?? [])]);
   }
   async function save() {
-    if (sending || !valid || !memo.trim()) return;
+    if (sending || !memo.trim()) return;
     wait(true);
     warn("");
     try {
@@ -130,7 +155,7 @@ export function PitchMarks({
         start_at: span.start,
         end_at: span.end,
         verdict: teacher ? rating : "",
-        labels: tags,
+
         target: target?.id,
       });
       if (error) throw error;
@@ -183,39 +208,45 @@ export function PitchMarks({
             ))}
           {editing && (
             <>
-              {valid && (
-                <>
-                  {band(span, "draft")}
-                  <i className="draft-pin" style={xy(span.start)} />
-                </>
+              <i className="draft-pin" style={xy(point)} />
+              {!target && !sending && (
+                <div
+                  className="mark-surface"
+                  role="slider"
+                  tabIndex={0}
+                  aria-label="표시 위치"
+                  aria-valuemin={0}
+                  aria-valuemax={total}
+                  aria-valuenow={point}
+                  aria-valuetext={stamp(point)}
+                  onKeyDown={(e) => {
+                    const next: Record<string, number> = {
+                      ArrowLeft: point - 100,
+                      ArrowDown: point - 100,
+                      ArrowRight: point + 100,
+                      ArrowUp: point + 100,
+                      Home: 0,
+                      End: total,
+                    };
+                    if (!Object.hasOwn(next, e.key)) return;
+                    e.preventDefault();
+                    move(Math.max(0, Math.min(total, next[e.key])));
+                  }}
+                  onPointerDown={(e) => {
+                    if (!e.isPrimary || e.button !== 0) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    move(at(e));
+                  }}
+                  onPointerMove={(e) => {
+                    if (e.currentTarget.hasPointerCapture(e.pointerId))
+                      setPoint(at(e));
+                  }}
+                  onPointerUp={(e) => {
+                    if (e.currentTarget.hasPointerCapture(e.pointerId))
+                      move(at(e));
+                  }}
+                />
               )}
-              <div
-                className="mark-surface"
-                onPointerDown={(e) => {
-                  if (target || sending || !e.isPrimary || e.button !== 0)
-                    return;
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  drag.current = at(e);
-                  setSpan(drag.current);
-                }}
-                onPointerMove={(e) => {
-                  if (e.isPrimary && drag.current !== null)
-                    setSpan(drag.current, at(e));
-                }}
-                onPointerUp={(e) => {
-                  if (!e.isPrimary || drag.current === null) return;
-                  const a = drag.current,
-                    b = at(e);
-                  drag.current = null;
-                  const point =
-                    (Math.abs(a - b) * e.currentTarget.clientWidth) / total < 4;
-                  setSpan(a, point ? a : b);
-                  jump((point ? a : Math.min(a, b)) / 1000);
-                }}
-                onPointerCancel={() => {
-                  drag.current = null;
-                }}
-              />
             </>
           )}
         </>,
@@ -251,10 +282,7 @@ export function PitchMarks({
             {active && (
               <section className="mark-detail">
                 <div className="between">
-                  <button onClick={() => listen(active.mark)}>
-                    <Play />
-                    {time(active.mark)} 듣기
-                  </button>
+                  <strong>{time(active.mark)}</strong>
                   <button
                     className="icon"
                     aria-label="표시 닫기"
@@ -263,6 +291,7 @@ export function PitchMarks({
                     <X />
                   </button>
                 </div>
+                {playback(active.mark)}
                 {[active, ...answers].map((p) => (
                   <div key={p.id} className={"mark-body " + color(p)}>
                     <strong>
@@ -293,59 +322,16 @@ export function PitchMarks({
           >
             <div className="between">
               <strong>{target ? "질문에 답하기" : action + " 표시"}</strong>
-              <small>{privateNote ? "나만 보기" : "1:1 게시판"}</small>
+              {privateNote && <small>나만 보기</small>}
             </div>
             {target ? (
               <p>
                 {time(target.mark)} · {target.body}
               </p>
             ) : (
-              <>
-                <small>
-                  그래프를 눌러 한 지점, 드래그해 구간을 선택하세요.
-                </small>
-                <div className="row mark-times">
-                  <label>
-                    시작(초)
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.001"
-                      min="0"
-                      max={total / 1000}
-                      required
-                      value={start}
-                      onChange={(e) => from(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    끝(초) · 선택
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.001"
-                      min={start}
-                      max={total / 1000}
-                      placeholder="한 지점"
-                      value={end}
-                      onChange={(e) => to(e.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    aria-label="선택한 부분 듣기"
-                    className="icon"
-                    disabled={!valid}
-                    onClick={() => listen(span)}
-                  >
-                    <Play />
-                  </button>
-                </div>
-                {!valid && (
-                  <small>녹음 길이 안에서 시작과 끝을 확인해 주세요.</small>
-                )}
-              </>
+              <small>그래프를 문질러 보라색 점을 옮기세요.</small>
             )}
+            {playback(span)}
             {teacher && (
               <>
                 <div className="mark-list">
@@ -359,25 +345,6 @@ export function PitchMarks({
                     >
                       <i />
                       {MARK_RATINGS[k]}
-                    </button>
-                  ))}
-                </div>
-                <small>태그 · 선택</small>
-                <div className="mark-list">
-                  {MARK_TAGS.map((t) => (
-                    <button
-                      type="button"
-                      key={t}
-                      aria-pressed={tags.includes(t)}
-                      onClick={() =>
-                        tag(
-                          tags.includes(t)
-                            ? tags.filter((x) => x !== t)
-                            : [...tags, t],
-                        )
-                      }
-                    >
-                      {t}
                     </button>
                   ))}
                 </div>
@@ -400,10 +367,7 @@ export function PitchMarks({
               >
                 취소
               </button>
-              <button
-                className="primary"
-                disabled={sending || !valid || !memo.trim()}
-              >
+              <button className="primary" disabled={sending || !memo.trim()}>
                 {sending ? "저장 중…" : action + " 저장"}
               </button>
             </div>

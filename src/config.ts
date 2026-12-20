@@ -18,13 +18,4 @@ export const MARK_RATINGS = {
   good: "잘했어요",
   tip: "참고",
 } as const;
-export const MARK_TAGS = [
-  "목 조임",
-  "호흡 누출",
-  "접촉 불안정",
-  "음정",
-  "공명",
-  "발음",
-  "힘 과다",
-  "기타",
-];
+export const MARK_PLAYBACK = { min: 1, max: 5, initial: 2 };
