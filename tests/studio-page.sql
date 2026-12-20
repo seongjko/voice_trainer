@@ -10,6 +10,7 @@ declare
   link2 uuid:=gen_random_uuid();
   root_id uuid;
   note_id uuid;
+  question_id uuid;
   feedback_id uuid;
   result jsonb;
   old_id uuid;
@@ -25,7 +26,7 @@ begin
  values(pupil_id,pupil_id,true,now()-interval '2 hours',now()+interval '1 day','before') returning id into old_id;
  insert into public.posts(room,author,ready,created,expires,title)
  values(pupil_id,pupil_id,true,now(),now()+interval '1 day','after') returning id into root_id;
- update public.posts set path=gen_random_uuid()::text||'.wav' where id=root_id;
+ update public.posts set seconds=10,path=gen_random_uuid()::text||'.wav' where id=root_id;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',pupil_id)::text,true);
  execute 'set local role authenticated';
  insert into public.recording_stars values(pupil_id,old_id);
@@ -48,7 +49,11 @@ begin
    raise exception 'pitch update allowed';
  exception when insufficient_privilege then null; end;
  code:=public.new_recovery_code();
- note_id:=(public.compose(pupil_id,'','personal',root_id,null,null)).id;
+ note_id:=public.mark_pitch(pupil_id,root_id,'personal',100,100);
+ begin
+   perform public.mark_pitch(pupil_id,root_id,'too long',0,10001);
+   raise exception 'outside recording' using errcode='XX000';
+ exception when raise_exception then null; end;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',first_id)::text,true);
  if exists(select from public.recording_pitch where recording=root_id) then raise exception 'private pitch leaked';end if;
  if exists(select from public.recording_timbre where recording=root_id) then raise exception 'private timbre leaked';end if;
@@ -63,7 +68,11 @@ begin
  if exists(select from public.posts where id=root_id) then raise exception 'wrong teacher';end if;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',pupil_id)::text,true);
  perform public.share_recording(root_id,link2);
- perform public.compose(link1,'','question',root_id,null,null);
+ question_id:=public.mark_pitch(link1,root_id,'question',1200,2300);
+ begin
+   perform public.mark_pitch(link1,root_id,'fake',100,200,'good');
+   raise exception 'student scored' using errcode='XX000';
+ exception when raise_exception then null; end;
  reservation:=public.create_recording(pupil_id,'automatic','','wav',1,true);
  if not reservation.automatic_title or reservation.kind<>'recording' then raise exception 'recording metadata';end if;
  result:=public.studio_page(pupil_id,1,1,false);
@@ -80,9 +89,16 @@ begin
  result:=public.studio_page(link1,0,20,false);
  if (result->>'total')::int<>1 or jsonb_array_length(result->'posts')<>2
     or not result->'posts' @> '[{"kind":"question"}]' then raise exception 'teacher visibility';end if;
- feedback_id:=(public.compose(link1,'','answer',root_id,null,null)).id;
+ feedback_id:=public.mark_pitch(link1,root_id,'answer',1200,2300,'correct',array['발음'],question_id);
+ if not public.board_page(link1,0,20,false,false)->'posts' @>
+ jsonb_build_array(jsonb_build_object('responds_to',question_id,'rating','correct','start_ms',1200,'end_ms',2300))
+ then raise exception 'missing pitch feedback'; end if;
  if (public.board_page(first_id,0,20,false,true)->>'total')::int<>0 then raise exception 'pending filter';end if;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',second_id)::text,true);
+ begin
+   perform public.mark_pitch(link2,root_id,'cross board',1200,2300,'good','{}',question_id);
+   raise exception 'other teacher answered' using errcode='XX000';
+ exception when raise_exception then null; end;
  if (public.board_page(second_id,0,20,false,true)->>'total')::int<>1 then raise exception 'pending list';end if;
  result:=public.studio_page(link2,0,20,false);
  if jsonb_array_length(result->'posts')<>1 or result#>'{posts,0,readers}' is distinct from '[]'::jsonb

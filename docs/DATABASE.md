@@ -22,7 +22,7 @@
 
 ## 변경 순서
 
-이미 적용된 SQL은 수정하거나 반복 실행하지 않는다. 배포 순서는 post_contract, studio_page, recovery_lease, recover-practice 함수, access_guards, boards, recording_stars, recording_pitch, recording_timbre다. 새 웹앱보다 먼저 해당 마이그레이션을 적용한다. 기존 board_page 호출은 starred_only 기본값 false로 호환된다. access_guards에서 이전 코드 소비 함수의 서비스 역할 실행 권한을 회수한다. Management API로 적용한 이력과 CLI의 마이그레이션 이력은 다를 수 있다.
+이미 적용된 SQL은 수정하거나 반복 실행하지 않는다. 배포 순서는 post_contract, studio_page, recovery_lease, recover-practice 함수, access_guards, boards, recording_stars, recording_pitch, recording_timbre, pitch_marks다. 새 웹앱보다 먼저 해당 마이그레이션을 적용한다. 기존 board_page 호출은 starred_only 기본값 false로 호환된다. access_guards에서 이전 코드 소비 함수의 서비스 역할 실행 권한을 회수한다. Management API로 적용한 이력과 CLI의 마이그레이션 이력은 다를 수 있다.
 
 Supabase CLI를 인증한 뒤 스키마를 변경할 때 아래처럼 공개 스키마의 타입을 다시 생성한다. 생성에 성공한 경우에만 교체한다.
 
@@ -33,3 +33,8 @@ npm run check
 ```
 
 텍스트 답글에서 ext와 duration은 null이 가능하다. 생성기가 추론하지 못하는 부분만 src/api.ts에서 보완한다.
+
+
+## 음정 표시
+
+mark_pitch는 기존 compose와 classify_post의 공유 및 역할 검사를 사용한다. posts.start_ms, end_ms는 원본 시작 기준 밀리초이며 같은 값이면 한 지점이다. 선생님의 feedback만 rating과 선택 태그를 기록한다. responds_to는 같은 녹음과 게시판, 같은 구간의 학생 질문을 가리킨다. 원본별 recording_pitch 배열과 시간으로 연결하며 별도 원음 복제나 학습용 전송은 하지 않는다.

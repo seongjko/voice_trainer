@@ -195,17 +195,22 @@ export type Database = {
           automatic_title: boolean
           body: string | null
           created: string | null
+          end_ms: number | null
           expires: string | null
           id: string
           kind: Database["public"]["Enums"]["post_kind"]
           parent: string | null
           path: string | null
           peaks: number[] | null
+          rating: string | null
           ready: boolean | null
           removed: boolean | null
+          responds_to: string | null
           room: string
           seconds: number | null
           seen: boolean | null
+          start_ms: number | null
+          tags: string[] | null
           title: string | null
         }
         ComputedFields: never
@@ -214,17 +219,22 @@ export type Database = {
           automatic_title?: boolean
           body?: string | null
           created?: string | null
+          end_ms?: number | null
           expires?: string | null
           id?: string
           kind: Database["public"]["Enums"]["post_kind"]
           parent?: string | null
           path?: string | null
           peaks?: number[] | null
+          rating?: string | null
           ready?: boolean | null
           removed?: boolean | null
+          responds_to?: string | null
           room: string
           seconds?: number | null
           seen?: boolean | null
+          start_ms?: number | null
+          tags?: string[] | null
           title?: string | null
         }
         Update: {
@@ -232,17 +242,22 @@ export type Database = {
           automatic_title?: boolean
           body?: string | null
           created?: string | null
+          end_ms?: number | null
           expires?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["post_kind"]
           parent?: string | null
           path?: string | null
           peaks?: number[] | null
+          rating?: string | null
           ready?: boolean | null
           removed?: boolean | null
+          responds_to?: string | null
           room?: string
           seconds?: number | null
           seen?: boolean | null
+          start_ms?: number | null
+          tags?: string[] | null
           title?: string | null
         }
         Relationships: [
@@ -256,6 +271,13 @@ export type Database = {
           {
             foreignKeyName: "posts_parent_fkey"
             columns: ["parent"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_responds_to_fkey"
+            columns: ["responds_to"]
             isOneToOne: false
             referencedRelation: "posts"
             referencedColumns: ["id"]
@@ -478,17 +500,22 @@ export type Database = {
           automatic_title: boolean
           body: string | null
           created: string | null
+          end_ms: number | null
           expires: string | null
           id: string
           kind: Database["public"]["Enums"]["post_kind"]
           parent: string | null
           path: string | null
           peaks: number[] | null
+          rating: string | null
           ready: boolean | null
           removed: boolean | null
+          responds_to: string | null
           room: string
           seconds: number | null
           seen: boolean | null
+          start_ms: number | null
+          tags: string[] | null
           title: string | null
         }
         SetofOptions: {
@@ -513,17 +540,22 @@ export type Database = {
           automatic_title: boolean
           body: string | null
           created: string | null
+          end_ms: number | null
           expires: string | null
           id: string
           kind: Database["public"]["Enums"]["post_kind"]
           parent: string | null
           path: string | null
           peaks: number[] | null
+          rating: string | null
           ready: boolean | null
           removed: boolean | null
+          responds_to: string | null
           room: string
           seconds: number | null
           seen: boolean | null
+          start_ms: number | null
+          tags: string[] | null
           title: string | null
         }
         SetofOptions: {
@@ -535,6 +567,19 @@ export type Database = {
       }
       issue: { Args: Record<PropertyKey, never>; Returns: string }
       listed_teacher: { Args: { candidate: string }; Returns: boolean }
+      mark_pitch: {
+        Args: {
+          channel: string
+          end_at: number
+          labels?: string[]
+          memo: string
+          recording: string
+          start_at: number
+          target?: string
+          verdict?: string
+        }
+        Returns: string
+      }
       mark_read: { Args: { items: string[] }; Returns: undefined }
       new_recovery_code: { Args: Record<PropertyKey, never>; Returns: string }
       operator_profile: { Args: { as_teacher?: boolean }; Returns: Json }
