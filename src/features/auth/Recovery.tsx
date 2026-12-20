@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { KeyRound, Copy } from "lucide-react";
-import { rpc } from "./api";
+import { recoveryCode } from "../../api";
 
 export default function Recovery({ initial }: { initial: string }) {
   const [open, show] = useState(!!initial),
@@ -15,7 +15,7 @@ export default function Recovery({ initial }: { initial: string }) {
     wait(true);
     tell("");
     try {
-      set(await rpc("new_recovery_code"));
+      set(await recoveryCode());
     } catch {
       tell("발급하지 못했습니다. 다시 시도해 주세요.");
     } finally {

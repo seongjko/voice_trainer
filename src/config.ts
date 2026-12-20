@@ -1,0 +1,14 @@
+export const ADMIN_ALIAS = "admin";
+export const ADMIN_EMAIL = "admin@vocalog.invalid";
+export const PAGE_SIZE = 20;
+export const POLL_MS = 30_000;
+export const DAY_MS = 86_400_000;
+export const RETENTION_DAYS = 14;
+export const MAX_FILE_MIB = 50;
+export const MAX_BYTES = MAX_FILE_MIB * 1024 ** 2;
+// Reserve space for the final MediaRecorder chunk.
+export const STOP_RECORDING_BYTES = MAX_BYTES - 1024 ** 2;
+export const UPLOAD_TIMEOUT_MS = 300_000;
+export const AUDIO_BUCKET = "vocals";
+export const WAVE_BARS = 100;
+export const WAVE_SAMPLE_RATE = 12_000;

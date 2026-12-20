@@ -23,6 +23,7 @@ npm ci
 npm run dev
 npm run check
 npm run build
+npm test
 ```
 
 마이크는 localhost 또는 HTTPS에서 작동한다. iOS Safari의 공유 메뉴 또는 Android Chrome의 설치 메뉴에서 홈 화면에 추가한다. 공유와 재생에는 인터넷 연결이 필요하다. 브라우저가 디코딩 가능한 MP3, WAV, M4A, MP4, OGG, WebM을 50MB까지 지원한다. 녹음은 지원되는 MP4, WebM, OGG 순으로 시도한다. 마이크 보정 해제는 기기에 따라 무시될 수 있다. 긴 파일은 메모리 사용량이 크다.
@@ -35,20 +36,21 @@ npm run build
 2. supabase/migrations의 SQL을 파일명 순서대로 적용한다. 기존 환경에서는 새 버전만 적용한다. 최종 정책은 클라이언트의 Storage 직접 읽기를 전부 차단한다.
 3. supabase functions deploy vocal-audio --project-ref PROJECT_REF 로 배포한다. config.toml에서 게이트웨이의 레거시 JWT 검사를 끈다. 함수가 사용자 Authorization을 PostgREST에 전달해 RLS로 검증하고 반환된 UUID 경로만 서버 키로 읽는다. 응답을 캐시하지 않는다.
 4. Authentication → URL Configuration에서 Site URL을 실제 운영 도메인으로 설정한다. Redirect URLs에는 승인된 Preview 원점과 개발 주소(예: http://localhost:5173/)만 등록한다. Email 제공자의 Confirm email을 끈다. 기본 메일 발송은 팀 주소만 허용하므로 일반 가입과 복구에 사용하지 않는다. 기존 팀 계정은 메일 재설정이 가능하다.
-   supabase functions deploy recover-practice --project-ref PROJECT_REF 로 복구 함수를 배포한다. 함수는 로그인 없이 호출되며 일회용 복구 코드와 이메일로 DB에서 사용자 ID를 결정한다. 복구 코드는 해시로만 보관하고 비밀번호 변경 요청 직전에 소모한다. 관리자 키와 복구 정보를 로그에 남기지 않는다.
+   supabase functions deploy recover-practice --project-ref PROJECT_REF 로 복구 함수를 배포한다. 함수는 로그인 없이 호출되며 일회용 복구 코드와 이메일로 DB에서 사용자 ID를 결정한다. 복구 코드는 해시로만 보관하고 2분 동안 예약한 뒤 비밀번호 변경이 성공하면 폐기한다. 관리자 키와 복구 정보를 로그에 남기지 않는다.
 5. Cron의 vocal-cleanup은 매분 만료, 삭제, 연결 해제, 미완료 업로드(1시간)를 정리한다. 루트 녹음이 사라지면 피드백도 정리된다. API가 성공해 객체가 사라진 뒤 DB 행을 지운다. 실패 시 다음 실행에서 재시도한다. cron.job_run_details 및 net._http_response에서 상태 코드와 오류를 점검한다. 이미 다운로드된 사본은 회수할 수 없다.
 
 ## Vercel
 
 GitHub의 seongjko/voice_trainer 저장소와 연결된 seongjko_voice_trainer 프로젝트를 사용한다. Preview와 Production에 두 공개 환경변수를 각각 설정한다. Vite 빌드 결과는 dist에 생성된다. 브랜치를 push해 Preview를 확인하고 검토 후 main에 병합한다. Preview 보호가 켜져 있으면 Vercel 로그인이 필요하다. 운영 환경변수를 커밋하지 않는다.
 
-## 테스트
+## 개발 문서와 테스트
 
-개발 서버 실행 후 Chromium이 설치된 환경에서 npm test를 실행한다. CHROME으로 실행 파일 경로, APP_URL로 테스트 URL을 지정할 수 있다. 390, 768, 1440px에서 인증 양식과 가로 넘침을 검사한다.
+- [기능별 코드 위치와 상태 흐름](docs/ARCHITECTURE.md)
+- [DB 접근 규칙, 마이그레이션 순서와 타입 생성](docs/DATABASE.md)
+- [인증, 업로드 한도와 키 교체 절차](docs/SECURITY.md)
+- [브라우저, SQL, 실제 API 검증](docs/TESTING.md)
 
-실제 API 테스트는 격리된 시험 프로젝트에서만 실행한다. 위 공개 환경변수와 TEST_SERVICE_KEY를 셸 환경에 안전하게 주입한 뒤 python tests/live.py를 실행한다. 임시 사용자 세 명을 생성하고 이메일 발송 없이 가입 토큰 검증, 로그인, 개인 녹음, 연결 요청·수락과 해제, 업로드, 피드백, 타인 차단, 만료를 확인한다. RUN_UI=1을 함께 설정하면 로컬 개발 서버에서 Chromium 가상 마이크 테스트도 수행한다. 테스트가 만든 계정과 행만 정리하며 남은 객체는 Cron이 제거한다. 실제 이메일 수신, iPhone Safari 및 Android Chrome의 권한 거부, 통화 중단, 재생은 실기기로 점검한다.
-
-APP_URL과 위 테스트 환경변수를 설정하고 node tests/recovery.mjs를 실행하면 임시 계정으로 즉시 가입, 복구, 재로그인과 코드 재사용 차단을 검증한다.
+빌드 후 npm test를 실행하면 Chromium이 로컬 빌드를 검사한다. 별도 개발 서버는 필요 없다. 운영 데이터나 관리자 키는 사용하지 않는다.
 
 ## 화면 점검 계정
 

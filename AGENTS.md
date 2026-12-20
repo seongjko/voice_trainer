@@ -7,3 +7,10 @@
 - Private Storage에만 업로드한다. 파일 읽기는 사용자 JWT로 RLS를 통과한 경로만 Edge Function에서 허용한다. 브라우저에 관리자 키를 제공하거나 장기 서명 URL을 발행하지 않는다.
 - 모든 음성은 Storage 생성 시각부터 최대 14일이다. 만료 시 즉시 읽기를 차단하고 Cron이 Storage API로 삭제한다. 실패한 항목은 다음 실행에서 재시도한다. Storage 테이블을 직접 수정하지 않는다.
 - 기존 배포의 마이그레이션을 덮어쓰지 않는다. 사용자 데이터 삭제, 요금제 변경 및 유료 리소스 생성에는 사전 승인이 필요하다. 비밀 값은 커밋하거나 로그에 출력하지 않는다.
+
+## 작업을 시작할 때
+
+- docs/ARCHITECTURE.md에서 담당 모듈을 찾는다. DB 변경은 docs/DATABASE.md와 docs/SECURITY.md를 먼저 확인한다. 테스트 절차는 docs/TESTING.md를 따른다.
+- 게시물 유형은 posts.kind, 자동 제목은 automatic_title, 확인 상태는 post_reads를 사용한다. 문구나 닉네임으로 역할, 제목 유형, 확인 여부를 추측하지 않는다.
+- src/types/database.ts는 생성 파일이다. SQL 변경 후 다시 생성한다. JSON RPC 응답은 services/studioPage.ts에서 검증한다. 표시 상수는 src/config.ts에 모으고 실제 권한과 한도는 DB에서 강제한다.
+- npm run check, npm run build, npm test 순서로 검사한다. npm test가 로컬 서버와 모의 데이터를 준비한다. 운영 권한이 필요한 테스트는 CI에 넣지 않는다.

@@ -1,0 +1,31 @@
+# 데이터와 권한
+
+| 데이터 | 접근 기준 |
+| --- | --- |
+| members | 로그인 UUID와 고정된 역할. 수강생에게 공개되는 선생님 이름, 연결 상대, 요청 당사자는 RLS로 구분한다. |
+| studio_operator, teacher_sessions | 전용 계정과 로그인 불가 선생님 프로필을 매핑한다. 세션별 선택은 operator_profile로만 변경한다. |
+| requests, pairs | 수강생이 요청한다. 해당 선생님의 수락으로 연결 UUID와 accepted_at이 생성된다. |
+| posts | room이 회원 UUID이면 개인 연습실이고 연결 UUID이면 두 사람 전용이다. parent는 원본 녹음 UUID다. |
+| post_reads | 게시물과 읽은 회원이 복합 기본 키다. 본인 기록 및 자기 게시물에 대한 기록만 조회한다. |
+| daily_uploads | 작성자별 UTC 일자와 음성 업로드 예약 횟수를 원자적으로 갱신한다. |
+| practice_recovery | 인증 계정별 코드 지문과 예약 종료 시각만 보관한다. |
+
+## 공유와 삭제
+
+개인 녹음은 수락 이후에 저장한 원본만 연결된 선생님에게 공유된다. 녹음에 함께 저장한 설명도 공유된다. private_note는 본인 전용이다. question과 feedback은 연결별로 분리한다. 분류는 DB가 결정한다. 새 화면은 수신자별 읽음 기록을 사용한다. 과거 seen 값은 상대가 확실한 1대1 방만 시각 미상으로 이관했다. 개인 녹음을 누가 확인했는지 알 수 없는 경우 새로 열기 전까지 미확인으로 표시한다.
+
+음성은 create_recording 또는 compose에서 경로를 예약하고 Storage에 업로드한 뒤 post_action으로 게시한다. 보관 만료는 실제 Storage 생성 시각부터 14일이다. 미완료 예약은 한 시간 뒤 만료된다. 삭제, 만료, 연결 해제 시 RLS가 접근을 차단한다. 원본에 딸린 답글과 파일도 정리 대상이다. 매분 vocal-cleanup이 공식 API로 파일을 지우고 제거가 확인된 행부터 정리한다. 실패 시 다음 실행에서 재시도한다.
+
+## 변경 순서
+
+이미 적용된 SQL은 수정하거나 반복 실행하지 않는다. 이번 배포 순서는 post_contract, studio_page, recovery_lease, recover-practice 함수, access_guards다. 마지막 SQL에서 이전 코드 소비 함수의 서비스 역할 실행 권한을 회수한다. Management API로 적용한 이력과 CLI의 마이그레이션 이력은 다를 수 있다.
+
+Supabase CLI를 인증한 뒤 스키마를 변경할 때 아래처럼 공개 스키마의 타입을 다시 생성한다. 생성에 성공한 경우에만 교체한다.
+
+```sh
+supabase gen types typescript --project-id "$PROJECT_REF" --schema public > /tmp/vocalog-types.ts &&
+  cp /tmp/vocalog-types.ts src/types/database.ts
+npm run check
+```
+
+텍스트 답글에서 ext와 duration은 null이 가능하다. 생성기가 추론하지 못하는 부분만 src/api.ts에서 보완한다.

@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
       Authorization: "Bearer " + key,
       "Content-Type": "application/json",
     };
-    const check = await fetch(base + "/rest/v1/rpc/use_recovery_code", {
+    const check = await fetch(base + "/rest/v1/rpc/reserve_recovery", {
       method: "POST",
       headers: auth,
       body: JSON.stringify({ login_email: email, token: code }),

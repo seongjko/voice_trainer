@@ -1,0 +1,27 @@
+# 코드 탐색 안내
+
+작업할 기능을 기준으로 아래 파일부터 읽는다. UI는 한국어로 유지한다.
+
+| 변경하려는 동작 | 시작점 | 함께 확인할 파일 |
+| --- | --- | --- |
+| 가입, 복구, 세션 | src/main.tsx, features/auth | api.ts, recover-practice |
+| 모드 전환, 화면 배치 | src/Studio.tsx, features/studio/Header.tsx | useStudio.ts, operator_profile |
+| 역할별 명단과 연결 | features/student, features/teacher | features/connections |
+| 목록, 상세, 확인 여부 | features/recording/RecordingList.tsx, RecordingDetail.tsx, ReadStatus.tsx | services/studioPage.ts, studio_page |
+| 녹음, 파일, 재생 | features/recording/Editor.tsx, useRecorder.ts, Player.tsx | analysis.ts, services/audio.ts |
+| 화면 스타일 | src/style.css | src/styles 아래 기능별 파일과 import 순서 |
+
+상대 경로는 src 기준이다. DB는 supabase/migrations, 서버 함수는 supabase/functions에 있다. 테스트용 운영자와 일반 회원이 같은 컴포넌트와 쿼리를 사용한다.
+
+## 상태와 요청
+
+1. Auth 세션을 받아 회원을 결정한다. 일반 회원은 최초 한 번 members를 만들고 운영자는 서버에서 세션별 프로필을 읽는다. 활성 회원이 바뀌면 Studio를 새로 마운트한다.
+2. useStudio는 방, 페이지, 상세 선택, 편집 상태를 소유한다. 화면이 보이는 동안 30초 간격과 복귀 시점에 목록을 갱신한다. 방이나 페이지 전환 시 이전 녹음을 비우고 늦게 도착한 응답은 버린다.
+3. studio_page는 현재 방에서 최신 녹음 20건과 관련 답글을 함께 반환한다. 선생님 전체 목록은 연결 패널을 열었을 때만 요청한다. parseStudioPage에서 응답을 검증한다. 상세를 열면 아직 읽지 않은 항목만 묶어 mark_read에 전달한다.
+4. Editor는 파일을 검증하고 useRecorder는 마이크 트랙, 타이머, 오디오 컨텍스트를 정리한다. 파형과 길이는 같은 Blob당 한 번 계산한다. 원격 파일은 재생이나 다운로드 요청이 있을 때만 받는다.
+
+## 변경 규칙
+
+- 표시용 상수는 src/config.ts에서 조정한다. 권한과 용량은 DB에서 강제한다. 페이지 크기, 버킷, 만료 값이 서로 맞는지 확인한다.
+- 새 게시물 유형은 DB enum, classify_post, 목록 및 상세, SQL과 브라우저 테스트를 함께 변경한다. 자동 제목 여부는 automatic_title을 사용한다.
+- RPC 결과나 회원 컬럼을 바꾸면 DB 타입을 다시 생성하고 JSON 응답 검사와 tests/fixture.mjs를 맞춘다. 구버전 탭이 남아 있으므로 호환되는 스키마를 먼저 배포한다.

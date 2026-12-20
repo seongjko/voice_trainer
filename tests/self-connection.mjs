@@ -1,7 +1,9 @@
+import { studioPage } from "./fixture.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME || "/usr/bin/chromium",
+  executablePath:
+    process.env.CHROME || (process.env.CI ? undefined : "/usr/bin/chromium"),
 });
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -47,17 +49,20 @@ try {
       data.pairs = [pair];
       return r.fulfill({ status: 204 });
     }
-    if (key === "post_action") {
-      const { action, item } = req.postDataJSON();
-      assert.equal(action, "seen");
-      const post = data.posts.find((p) => p.id === item);
-      assert.notEqual(post.author, active.id);
-      post.seen = true;
+    if (key === "studio_page")
+      return r.fulfill({ json: studioPage(data, active, req.postDataJSON()) });
+    if (key === "mark_read") {
+      for (const id of req.postDataJSON().items) {
+        const post = data.posts.find((p) => p.id === id);
+        assert.notEqual(post.author, active.id);
+        post.readers = [active.id];
+      }
       return r.fulfill({ status: 204 });
     }
     if (key === "compose") {
       const { memo, reply, channel } = req.postDataJSON();
       const post = {
+        kind: active.teacher ? "feedback" : "question",
         id: active.teacher ? "feedback" : "question",
         author: active.id,
         parent: reply,
@@ -137,7 +142,10 @@ try {
   await page.locator("textarea").fill("호흡 점검");
   await click("피드백 보내기");
   await page.getByLabel("피드백 삭제").waitFor();
-  assert.equal(data.posts.find((p) => p.id === "practice").seen, true);
+  assert.equal(
+    data.posts.find((p) => p.id === "practice").readers.includes(tutor.id),
+    true,
+  );
   await click("학생 모드로 전환");
   await click("어드민 선생님");
   await page.locator(".item .track-icon i").waitFor();
@@ -146,7 +154,10 @@ try {
   await page.getByLabel("녹음 삭제").waitFor();
   assert.equal(await page.getByLabel("피드백 삭제").count(), 0);
   await page.locator(".item .track-icon i").waitFor({ state: "detached" });
-  assert.equal(data.posts.find((p) => p.id === "feedback").seen, true);
+  assert.equal(
+    data.posts.find((p) => p.id === "feedback").readers.includes(me.id),
+    true,
+  );
   await detail.locator(".recording .read").waitFor();
   await detail.locator(".questions .read").waitFor();
   assert.equal(await detail.getByLabel("피드백 작성").count(), 0);

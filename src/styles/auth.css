@@ -1,0 +1,139 @@
+.auth {
+  display: grid;
+  grid-template-columns: 50% 50%;
+  min-height: 100dvh;
+  background: white;
+}
+.cover {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(150deg, #1b201e, #101315 64%);
+  color: white;
+  padding: 6vh 6vw;
+  min-height: 740px;
+}
+.headline {
+  margin-top: clamp(50px, 9vh, 130px);
+  position: relative;
+  z-index: 1;
+}
+.headline small {
+  color: #bafa66;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  font-weight: bold;
+}
+.headline span {
+  color: #bafa66;
+}
+h1 {
+  font-size: clamp(40px, 4.15vw, 74px);
+  line-height: 1.21;
+  margin: 18px 0;
+  letter-spacing: -0.065em;
+}
+.headline p {
+  font-size: 18px;
+  color: #b0b7b4;
+}
+.mic {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 51%;
+  object-fit: fill;
+}
+.entry {
+  display: grid;
+  place-items: center;
+  padding: 48px 30px;
+}
+.entry form {
+  width: min(100%, 400px);
+}
+.entry .logo {
+  display: none;
+}
+h2 {
+  font-size: 32px;
+  letter-spacing: -0.055em;
+  margin: 0;
+}
+p {
+  color: #737b82;
+  margin: 8px 0 24px;
+  white-space: pre-wrap;
+}
+.entry p {
+  font-size: 16px;
+  margin-bottom: 36px;
+}
+label {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  margin-top: 22px;
+}
+input,
+textarea,
+.field {
+  width: 100%;
+  border: 1px solid #dcdfe2;
+  background: #fff;
+  border-radius: 12px;
+  padding: 14px;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 400;
+}
+.field,
+label input {
+  margin-top: 9px;
+}
+.field {
+  color: #949a9f;
+  padding: 5px 16px;
+  gap: 12px;
+}
+.field input {
+  border: none;
+  outline: none;
+  padding: 8px 0;
+  margin: 0;
+  color: #16191b;
+}
+.field:focus-within {
+  outline: 2px solid #7ab743;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #a0a6ab;
+}
+.forgot {
+  margin: 5px 0 0 auto;
+  font-size: 14px;
+  color: #555d65;
+}
+.entry .primary.full {
+  min-height: 56px;
+  font-size: 17px;
+}
+footer {
+  text-align: center;
+  margin-top: 14px;
+  color: #777f85;
+  font-size: 14px;
+}
+footer button {
+  display: inline-flex;
+  color: #202621;
+  margin-left: 5px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+[role="alert"] {
+  color: #b44327 !important;
+  font-size: 14px !important;
+  margin: 12px 0 !important;
+}

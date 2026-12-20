@@ -1,7 +1,8 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME || "/usr/bin/chromium",
+  executablePath:
+    process.env.CHROME || (process.env.CI ? undefined : "/usr/bin/chromium"),
   args: [
     "--use-fake-device-for-media-stream",
     "--use-fake-ui-for-media-stream",

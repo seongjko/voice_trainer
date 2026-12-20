@@ -1,0 +1,156 @@
+.backup {
+  position: absolute;
+  top: 78px;
+  right: 4vw;
+  width: min(92vw, 380px);
+  z-index: 10;
+  background: white;
+  border: 1px solid #ddd;
+  padding: 22px;
+  border-radius: 18px;
+  color: #18211c;
+  box-shadow: 0 12px 40px #15231922;
+  font-size: 15px;
+}
+.backup code {
+  display: block;
+  user-select: all;
+  padding: 12px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.backup p {
+  margin-bottom: 6px;
+}
+.backup button {
+  background: #bafa66;
+  width: 100%;
+}
+.backup .link {
+  background: transparent;
+}
+
+header .logo {
+  flex: none;
+}
+.account,
+.identity,
+.portrait {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.account {
+  gap: 2px;
+}
+.identity {
+  gap: 9px;
+  margin-right: 8px;
+  padding-right: 18px;
+  border-right: 1px solid #ffffff26;
+}
+.portrait {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  justify-content: center;
+  background: #2d3b2c;
+  color: #bafa66;
+  border-radius: 50%;
+}
+.identity div {
+  min-width: 0;
+}
+.identity strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.35;
+  max-width: 16ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.identity small {
+  color: #a8b5af;
+  font-size: 12px;
+  line-height: 1.25;
+  margin: 2px 0 0;
+}
+.account > button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: none;
+  background: transparent;
+  color: #dae2de;
+}
+.account > button:hover,
+.account > button:focus-visible {
+  background: #303935;
+}
+@media (max-width: 480px) {
+  header {
+    padding: 10px 8px 10px 14px;
+    gap: 8px;
+  }
+  header .logo {
+    gap: 6px;
+    font-size: 20px;
+  }
+  .identity {
+    gap: 7px;
+    padding-right: 10px;
+    margin-right: 2px;
+  }
+  .identity strong {
+    font-size: 14px;
+  }
+  .identity small {
+    font-size: 11px;
+  }
+  .portrait {
+    width: 32px;
+    height: 32px;
+  }
+  .portrait svg {
+    width: 18px;
+  }
+  .account {
+    gap: 0;
+  }
+}
+@media (max-width: 350px) {
+  .portrait {
+    display: none;
+  }
+}
+.account > .mode-switch {
+  width: auto;
+  flex: 0 1 auto;
+  gap: 7px;
+  text-align: left;
+  padding: 0 8px;
+  border: 1px solid #455546;
+  border-radius: 13px;
+  background: #232e26;
+  color: white;
+}
+.mode-name {
+  min-width: 0;
+}
+.mode-switch small,
+.swap {
+  color: #bafa66;
+}
+.mode-switch .portrait {
+  width: 28px;
+  height: 28px;
+}
+.swap {
+  width: 15px;
+}
+@media (max-width: 390px) {
+  .mode-switch .portrait {
+    display: none;
+  }
+}

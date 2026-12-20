@@ -1,82 +1,88 @@
+import { parseStudioPage } from "./services/studioPage";
 import { createClient } from "@supabase/supabase-js";
-const url = import.meta.env.VITE_SUPABASE_URL,
-  key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-export const db = createClient(url, key);
-export type Member = {
-  canSwitch?: boolean;
-  instructor?: string;
-  id: string;
-  nickname: string;
-  teacher: boolean;
+import type { Database } from "./types/database";
+import type { Member, StudioPage } from "./types/studio";
+import { PAGE_SIZE } from "./config";
+
+type Schema = Database["public"];
+type Functions = Schema["Functions"];
+// pg-meta does not infer nullable function parameters for text-only replies.
+type Compose = Omit<Functions["compose"]["Args"], "duration" | "ext"> & {
+  duration: number | null;
+  ext: string | null;
 };
-export type Room = {
-  accepted_at: string;
-  id: string;
-  tutor: string;
-  pupil: string;
+type ClientDB = Omit<Database, "public"> & {
+  public: Omit<Schema, "Functions"> & {
+    Functions: Omit<Functions, "compose"> & {
+      compose: Omit<Functions["compose"], "Args"> & { Args: Compose };
+    };
+  };
 };
-export type Post = {
-  id: string;
-  room: string;
-  author: string;
-  parent: string | null;
-  title: string;
-  body: string;
-  path: string | null;
-  seconds: number;
-  created: string;
-  expires: string | null;
-  seen: boolean;
-};
-export async function rpc(name: string, args = {}) {
-  const { data, error } = await db.rpc(name, args);
+export const db = createClient<ClientDB>(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+);
+
+export async function operatorProfile(teacher?: boolean): Promise<Member> {
+  const { data, error } = await db.rpc(
+    "operator_profile",
+    teacher === undefined ? {} : { as_teacher: teacher },
+  );
+  if (error) throw error;
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !("id" in data) ||
+    typeof data.id !== "string" ||
+    typeof data.teacher !== "boolean" ||
+    typeof data.nickname !== "string" ||
+    data.canSwitch !== true
+  )
+    throw Error("프로필을 불러올 수 없습니다.");
+  return {
+    id: data.id,
+    teacher: data.teacher,
+    nickname: data.nickname,
+    canSwitch: true,
+    instructor:
+      typeof data.instructor === "string" ? data.instructor : undefined,
+  };
+}
+export async function loadPage(
+  selected: string,
+  page: number,
+  directory: boolean,
+): Promise<StudioPage> {
+  const { data, error } = await db.rpc("studio_page", {
+    selected,
+    page_number: page,
+    page_size: PAGE_SIZE,
+    directory,
+  });
+  if (error) throw error;
+  return parseStudioPage(data);
+}
+export async function markRead(items: string[]) {
+  const { error } = await db.rpc("mark_read", { items });
+  if (error) throw error;
+}
+export async function act(item: string, action: "delete" | "publish") {
+  const { error } = await db.rpc("post_action", { item, action });
+  if (error) throw error;
+}
+export async function recoveryCode() {
+  const { error, data } = await db.rpc("new_recovery_code");
   if (error) throw error;
   return data;
 }
-export const act = (item: string, action: string) =>
-  rpc("post_action", { item, action });
-export function message(e: any) {
-  const s = String(e?.message || e);
+export function message(e: unknown) {
+  const s = String(
+    e && typeof e === "object" && "message" in e ? e.message : e,
+  );
   if (/[가-힣]/.test(s)) return s;
   if (/Invalid login/.test(s)) return "이메일 또는 비밀번호가 맞지 않습니다.";
   if (/confirm/.test(s)) return "이메일에서 가입을 승인해 주세요.";
   if (/rate|seconds/.test(s)) return "잠시 후 다시 시도해 주세요.";
   if (/duplicate|registered/.test(s)) return "이미 등록되어 있습니다.";
   return "요청에 실패했습니다. 연결과 입력 내용을 확인해 주세요.";
-}
-export async function upload(
-  file: File,
-  path: string,
-  signal: AbortSignal,
-  progress: (n: number) => void,
-) {
-  const token = (await db.auth.getSession()).data.session?.access_token;
-  return new Promise<void>((resolve, reject) => {
-    const x = new XMLHttpRequest();
-    x.open("POST", url + "/storage/v1/object/vocals/" + path);
-    x.setRequestHeader("Authorization", "Bearer " + token);
-    x.setRequestHeader("apikey", key);
-    x.setRequestHeader("Content-Type", file.type);
-    x.setRequestHeader("cache-control", "no-cache, no-store");
-    x.upload.onprogress = (e) =>
-      progress(Math.round((e.loaded / file.size) * 100));
-    x.onload = () =>
-      x.status < 300 ? resolve() : reject(Error("업로드에 실패했습니다."));
-    x.onerror = x.ontimeout = () =>
-      reject(Error("네트워크 연결을 확인해 주세요."));
-    x.timeout = 300000;
-    x.onabort = () => reject(Error("업로드를 취소했습니다."));
-    signal.throwIfAborted();
-    signal.addEventListener("abort", () => x.abort());
-    x.send(file);
-  });
-}
-export async function download(id: string) {
-  const token = (await db.auth.getSession()).data.session?.access_token;
-  const res = await fetch(url + "/functions/v1/vocal-audio?id=" + id, {
-    headers: { apikey: key, Authorization: "Bearer " + token },
-    cache: "no-store",
-  });
-  if (!res.ok) throw Error("재생 권한을 확인하세요.");
-  return res.blob();
 }

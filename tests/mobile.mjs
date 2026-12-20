@@ -1,7 +1,9 @@
+import { studioPage } from "./fixture.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME || "/usr/bin/chromium",
+  executablePath:
+    process.env.CHROME || (process.env.CI ? undefined : "/usr/bin/chromium"),
   args: [
     "--use-fake-device-for-media-stream",
     "--use-fake-ui-for-media-stream",
@@ -11,6 +13,7 @@ try {
   const page = await browser.newPage({ timezoneId: "Asia/Seoul" });
   page.setDefaultTimeout(6000);
   const member = { id: "me", nickname: "연습생", teacher: false };
+  const data = { members: [member], pairs: [] };
   const posts = [14, 8, 1].map((day, i) => ({
     id: String(i),
     author: "me",
@@ -24,7 +27,16 @@ try {
   await page.route("**/rest/v1/**", (route) => {
     const table = new URL(route.request().url()).pathname.split("/").pop();
     return route.fulfill({
-      json: table === "members" ? [member] : table === "posts" ? posts : [],
+      json:
+        table === "members"
+          ? [member]
+          : table === "studio_page"
+            ? studioPage(
+                { ...data, posts },
+                member,
+                route.request().postDataJSON(),
+              )
+            : [],
     });
   });
   await page.route("**/auth/v1/token**", (route) =>
@@ -107,10 +119,19 @@ try {
   await page.locator(".item").first().waitFor();
   assert.equal(await page.locator(".mode-switch").count(), 0);
   posts.push(
-    { ...posts[0], id: "note", parent: "0", path: null, body: "나의 메모" },
+    {
+      ...posts[0],
+      id: "note",
+      kind: "private_note",
+      parent: "0",
+      path: null,
+      body: "나의 메모",
+    },
     {
       ...posts[0],
       id: "comment",
+      kind: "feedback",
+      readers: [member.id],
       parent: "0",
       room: "pair",
       path: null,
@@ -126,6 +147,29 @@ try {
   assert.match(await journals.first().innerText(), /나의 메모/);
   assert.doesNotMatch(await journals.first().innerText(), /발성 피드백/);
   assert.match(await journals.last().innerText(), /발성 피드백/);
+  for (let i = 0; i < 18; i++) posts.push({ ...posts[0], id: "extra" + i });
+  await click("새로고침");
+  await click("다음");
+  await page.getByText("2 / 2").waitFor();
+  await page.locator(".item").last().waitFor();
+  assert.equal(await page.locator(".item").count(), 1);
+  await click("이전");
+  await page.locator(".item").nth(19).waitFor();
+  for (const id of ["A", "B"]) {
+    data.members.push({ id, nickname: "선생님 " + id, teacher: true });
+    data.pairs.push({
+      id: "room" + id,
+      tutor: id,
+      pupil: member.id,
+      accepted_at: "2020-01-01T00:00:00Z",
+    });
+  }
+  posts[0].readers = ["A"];
+  await click("새로고침");
+  await page.getByText("1/2 확인").waitFor();
+  await page.locator(".item").first().click();
+  await detail.locator(".recording .read").waitFor();
+  await detail.locator(".recording .unread").waitFor();
   const picker = page.waitForEvent("filechooser");
   await click("파일 업로드");
   await (await picker).setFiles([]);
