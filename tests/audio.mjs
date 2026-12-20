@@ -44,6 +44,28 @@ globalThis.fetch = async (url, { headers }) => {
     },
   });
 };
+const endpoint = "https://fixture.invalid/functions/v1/vocal-audio";
+const preflight = await handle(new Request(endpoint, { method: "OPTIONS" }));
+assert.match(
+  preflight.headers.get("access-control-allow-headers"),
+  /x-region, x-recording-id/,
+);
+assert.equal(preflight.headers.get("access-control-max-age"), "600");
+const stream = await handle(
+  new Request(endpoint, {
+    headers: {
+      "x-recording-id": id,
+      authorization: "Bearer user",
+      range: "bytes=2-3",
+    },
+  }),
+);
+assert.equal(stream.status, 206);
+assert.match(
+  stream.headers.get("server-timing"),
+  /permission;dur=\d+, storage;dur=\d+/,
+);
+assert.equal(await stream.text(), "cd");
 assert.equal(await (await request()).text(), "abcd");
 const part = await request("bytes=2-3");
 assert.equal(part.status, 206);
@@ -55,5 +77,5 @@ assert.equal(await part.text(), "cd");
 assert.equal((await request("bytes=4-")).status, 416);
 allowed = false;
 assert.equal((await request("bytes=2-3")).status, 403);
-assert.equal(reads, 3);
+assert.equal(reads, 4);
 console.log("audio range and permissions ok");

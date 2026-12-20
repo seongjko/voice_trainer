@@ -9,6 +9,8 @@ export const MAX_BYTES = MAX_FILE_MIB * 1024 ** 2;
 // Reserve space for the final MediaRecorder chunk.
 export const STOP_RECORDING_BYTES = MAX_BYTES - 1024 ** 2;
 export const UPLOAD_TIMEOUT_MS = 300_000;
+// Run authorization and storage reads next to the Supabase project.
+export const AUDIO_REGION = import.meta.env.VITE_SUPABASE_REGION || "eu-west-1";
 export const AUDIO_BUCKET = "vocals";
 export const WAVE_BARS = 100;
 export const WAVE_SAMPLE_RATE = 12_000;

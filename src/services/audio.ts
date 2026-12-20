@@ -1,5 +1,5 @@
 import { db } from "../api";
-import { AUDIO_BUCKET, UPLOAD_TIMEOUT_MS } from "../config";
+import { AUDIO_BUCKET, AUDIO_REGION, UPLOAD_TIMEOUT_MS } from "../config";
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export async function upload(
@@ -33,8 +33,13 @@ async function audioRequest(id: string) {
   const token = (await db.auth.getSession()).data.session?.access_token;
   if (!token) throw Error("로그인이 필요합니다.");
   return {
-    url: url + "/functions/v1/vocal-audio?id=" + encodeURIComponent(id),
-    headers: { apikey: key, Authorization: "Bearer " + token },
+    url: url + "/functions/v1/vocal-audio",
+    headers: {
+      apikey: key,
+      Authorization: "Bearer " + token,
+      "x-region": AUDIO_REGION,
+      "x-recording-id": id,
+    },
   };
 }
 
