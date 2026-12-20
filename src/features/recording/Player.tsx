@@ -123,10 +123,6 @@ export function Remote({
     seek(0);
     warn("음성을 불러올 수 없어요. 연결과 재생 권한을 확인하세요.");
   }
-  function seekTo(seconds: number) {
-    if (audio.current?.src) audio.current.currentTime = seconds;
-    seek(seconds);
-  }
   async function toggle() {
     const el = audio.current;
     if (!el || busy || disabled) return;
@@ -273,36 +269,20 @@ export function Remote({
               disabled || !duration || (!audio.current?.src && !pitch.chart)
             }
             value={position}
-            onChange={(e) => seekTo(e.target.valueAsNumber)}
+            onChange={(e) => {
+              if (audio.current?.src)
+                audio.current.currentTime = e.target.valueAsNumber;
+              seek(e.target.valueAsNumber);
+            }}
           />
-          {pitch.visible &&
-            pitch.chart?.markers.map(({ fraction, y }) => {
-              const seconds = fraction * duration;
-              const label = clock(seconds) + " 음색 변화";
-              return (
-                <button
-                  key={fraction}
-                  className="timbre-point"
-                  aria-label={label}
-                  title={label}
-                  disabled={disabled || !duration}
-                  style={{ left: fraction * 100 + "%", top: y + "%" }}
-                  onClick={() => seekTo(seconds)}
-                />
-              );
-            })}
         </div>
         <time>{clock(position > 0 ? position : duration)}</time>
       </div>
-      {pitch.visible &&
-        pitch.chart &&
-        (pitch.summary || pitch.chart.markers.length > 0) && (
-          <small className="pitch-note">
-            {pitch.summary || (
-              <span className="timbre-legend">음색 변화 지점</span>
-            )}
-          </small>
-        )}
+      {pitch.visible && pitch.chart && (
+        <small className="pitch-note">
+          반주가 섞이면 음정이 다르게 표시될 수 있어요.
+        </small>
+      )}
       {pitch.visible && pitch.unsaved && (
         <small role="alert">
           분석 결과를 저장하지 못했어요. 다음에 다시 분석할 수 있어요.

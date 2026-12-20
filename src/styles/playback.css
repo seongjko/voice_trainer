@@ -217,26 +217,3 @@ audio:not(.deck audio) {
     grid-column: 1/-1;
   }
 }
-
-.timeline button.timbre-point {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  width: 20px;
-  min-height: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: transparent;
-}
-.timbre-point::before,
-.timbre-legend::before {
-  content: "";
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #8054be;
-  box-shadow: 0 0 0 2px white;
-}
-.timbre-legend::before {
-  margin-right: 6px;
-}
