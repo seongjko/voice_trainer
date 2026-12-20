@@ -43,6 +43,8 @@ try:
  rpc('accept_student',a,student=users[1])
  call(before,a,deny=True)
  after=practice()
+ call(after,a,deny=True)
+ rpc('share_recording',b,item=after.split('=')[-1],target=call('/rest/v1/pairs',a)[0]['id'])
  assert call(after,a)==b'RIFFtest'
  call(after,t,deny=True)
  print('private practice, request and acceptance ok')
@@ -56,7 +58,7 @@ try:
  obj='/storage/v1/object/vocals/'+p['path']
  call(obj,b,b'RIFFtest')
  obj=obj.replace("object/","object/authenticated/")
- rpc('post_action',b,item=p['id'],action='publish')
+ rpc('publish_audio',b,item=p['id'],waveform=[60]*100)
  assert not call('/rest/v1/posts?id=eq.'+p['id'],t)
  assert len(call("/rest/v1/posts?id=eq."+p["id"],b))==1
  call(obj,b,deny=True)
@@ -68,7 +70,8 @@ try:
  answer=rpc('compose',a,channel=room,heading='',memo='feedback',reply=p['id'],ext=None,duration=None)
  assert answer['kind']=='feedback'
  rpc('mark_read',a,items=[p['id']])
- page=rpc('studio_page',b,selected=room,page_number=0,page_size=20,directory=False)
+ page=rpc('board_page',b,waiting=False,selected=room,page_number=0,page_size=20,directory=False)
+ assert next(x for x in page['posts'] if x['id']==p['id'])['peaks']==[60]*100
  assert next(x for x in page['posts'] if x['id']==p['id'])['readers']==[users[0]]
  assert len(call('/rest/v1/posts',a))>=2
  call('/rest/v1/posts?id=eq.'+p['id'],admin,dict(expires='2020-01-01'),method='PATCH')

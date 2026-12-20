@@ -29,6 +29,18 @@ begin
  execute 'set local role authenticated';
  code:=public.new_recovery_code();
  note_id:=(public.compose(pupil_id,'','personal',root_id,null,null)).id;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',first_id)::text,true);
+ if exists(select from public.posts where id=root_id) then raise exception 'private practice leaked';end if;
+ begin
+   perform public.compose(link1,'','hidden',root_id,null,null);
+   raise exception 'comment on private practice' using errcode='XX000';
+ exception when raise_exception then null; end;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',pupil_id)::text,true);
+ perform public.share_recording(root_id,link1);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',second_id)::text,true);
+ if exists(select from public.posts where id=root_id) then raise exception 'wrong teacher';end if;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',pupil_id)::text,true);
+ perform public.share_recording(root_id,link2);
  perform public.compose(link1,'','question',root_id,null,null);
  reservation:=public.create_recording(pupil_id,'automatic','','wav',1,true);
  if not reservation.automatic_title or reservation.kind<>'recording' then raise exception 'recording metadata';end if;
@@ -40,7 +52,9 @@ begin
  if (result->>'total')::int<>1 or jsonb_array_length(result->'posts')<>2
     or not result->'posts' @> '[{"kind":"question"}]' then raise exception 'teacher visibility';end if;
  feedback_id:=(public.compose(link1,'','answer',root_id,null,null)).id;
+ if (public.board_page(first_id,0,20,false,true)->>'total')::int<>0 then raise exception 'pending filter';end if;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',second_id)::text,true);
+ if (public.board_page(second_id,0,20,false,true)->>'total')::int<>1 then raise exception 'pending list';end if;
  result:=public.studio_page(link2,0,20,false);
  if jsonb_array_length(result->'posts')<>1 or result#>'{posts,0,readers}' is distinct from '[]'::jsonb
     or (result#>>'{rooms,0,pending}')::int<>1 then raise exception 'teacher isolation';end if;

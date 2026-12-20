@@ -14,6 +14,40 @@ export type Database = {
   }
   public: {
     Tables: {
+      board_shares: {
+        Row: {
+          board: string
+          recording: string
+          shared_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          board: string
+          recording: string
+          shared_at?: string
+        }
+        Update: {
+          board?: string
+          recording?: string
+          shared_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "board_shares_board_fkey"
+            columns: ["board"]
+            isOneToOne: false
+            referencedRelation: "pairs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "board_shares_recording_fkey"
+            columns: ["recording"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       daily_uploads: {
         Row: {
           attempts: number
@@ -166,6 +200,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["post_kind"]
           parent: string | null
           path: string | null
+          peaks: number[] | null
           ready: boolean | null
           removed: boolean | null
           room: string
@@ -184,6 +219,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["post_kind"]
           parent?: string | null
           path?: string | null
+          peaks?: number[] | null
           ready?: boolean | null
           removed?: boolean | null
           room: string
@@ -201,6 +237,7 @@ export type Database = {
           kind?: Database["public"]["Enums"]["post_kind"]
           parent?: string | null
           path?: string | null
+          peaks?: number[] | null
           ready?: boolean | null
           removed?: boolean | null
           room?: string
@@ -332,6 +369,20 @@ export type Database = {
     }
     Functions: {
       accept_student: { Args: { student: string }; Returns: undefined }
+      board_access: {
+        Args: { channel: string; item: string; parent_id: string }
+        Returns: boolean
+      }
+      board_page: {
+        Args: {
+          directory: boolean
+          page_number: number
+          page_size: number
+          selected: string
+          waiting: boolean
+        }
+        Returns: Json
+      }
       can_upload: { Args: { filename: string }; Returns: boolean }
       compose: {
         Args: {
@@ -352,6 +403,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["post_kind"]
           parent: string | null
           path: string | null
+          peaks: number[] | null
           ready: boolean | null
           removed: boolean | null
           room: string
@@ -386,6 +438,7 @@ export type Database = {
           kind: Database["public"]["Enums"]["post_kind"]
           parent: string | null
           path: string | null
+          peaks: number[] | null
           ready: boolean | null
           removed: boolean | null
           room: string
@@ -410,9 +463,17 @@ export type Database = {
         Returns: undefined
       }
       practice_actor: { Args: Record<PropertyKey, never>; Returns: string }
+      publish_audio: {
+        Args: { item: string; waveform: number[] }
+        Returns: undefined
+      }
       reserve_recovery: {
         Args: { login_email: string; token: string }
         Returns: string
+      }
+      share_recording: {
+        Args: { item: string; target: string }
+        Returns: undefined
       }
       studio_page: {
         Args: {

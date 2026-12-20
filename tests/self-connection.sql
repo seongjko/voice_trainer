@@ -24,6 +24,7 @@ begin
   select id into strict link from public.pairs where tutor=instructor_id and pupil=student;
  end if;
  insert into public.posts(author,room,title,ready,created,expires) values(student,student,'fixture',true,clock_timestamp(),now()+interval '1 day') returning id into practice;
+ perform public.share_recording(practice,link);
  private_note:=(public.compose(student,'','note',practice,null,null)).id;
  person:=public.operator_profile(true);
  if (person->>'id')::uuid<>instructor_id then raise exception 'teacher mismatch'; end if;
