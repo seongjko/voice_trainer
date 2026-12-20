@@ -6,12 +6,20 @@ import type { Member, Post, Room, StudioPage } from "../../types/studio";
 export type StudioProps = {
   me: Member;
   initialCode: string;
+  initialPage?: StudioPage;
   onMode: (profile: Member) => void;
 };
 export type StudioModel = ReturnType<typeof useStudio>;
 
-export function useStudio({ me, initialCode, onMode }: StudioProps) {
-  const [snapshot, update] = useState<StudioPage>();
+export function useStudio({
+  me,
+  initialCode,
+  onMode,
+  initialPage,
+}: StudioProps) {
+  const [snapshot, update] = useState<StudioPage | undefined>(initialPage);
+  const seeded = useRef(!!initialPage);
+  const awaitingPreview = useRef(false);
   const [selectedRoomId, setRoom] = useState("");
   const [selectedPostId, selectPost] = useState("");
   const [page, setPage] = useState(0);
@@ -21,6 +29,12 @@ export function useStudio({ me, initialCode, onMode }: StudioProps) {
   const [choice, choose] = useState("");
   const [busy, wait] = useState(false);
   const [initial, drop] = useState<File>();
+  // Only display metadata survives navigation within this mounted profile.
+  const pages = useRef(
+    new Map<string, { until: number; posts: Post[]; total: number }>(),
+  );
+  const [preview, showPreview] = useState(false);
+  const fetchedAt = useRef(Date.now());
   const sequence = useRef(0);
   const rooms = snapshot?.rooms ?? [];
   const requests = snapshot?.requests ?? [];
@@ -79,12 +93,23 @@ export function useStudio({ me, initialCode, onMode }: StudioProps) {
       selectedRoomId || me.id,
       page,
       invite && !me.teacher,
-    );
+    ).catch((error) => {
+      if (ticket === sequence.current && awaitingPreview.current) clearPosts();
+      throw error;
+    });
     if (ticket !== sequence.current) return;
+    awaitingPreview.current = false;
+    showPreview(false);
     if (result.actor !== me.id) {
+      pages.current.clear();
+      update(undefined);
       if (me.canSwitch) onMode(await operatorProfile());
       return;
     }
+    if (
+      snapshot?.rooms.some((old) => !result.rooms.some((r) => r.id === old.id))
+    )
+      pages.current.clear();
     if (
       selectedRoomId &&
       !result.rooms.some((link) => link.id === selectedRoomId)
@@ -100,21 +125,49 @@ export function useStudio({ me, initialCode, onMode }: StudioProps) {
       navigate(page - 1);
       return;
     }
+    fetchedAt.current = Date.now();
     update(result);
   }
   function selectRoom(id: string) {
     if (edit || room.id === (id || me.id)) return;
-    clearPosts();
+    switchList(id || me.id, 0);
     setRoom(id);
     selectPost("");
     setPage(0);
   }
+  function switchList(target: string, next: number) {
+    const cache = pages.current;
+    if (snapshot && !preview && snapshot.posts.length) {
+      const key = room.id + "/" + page;
+      cache.delete(key);
+      cache.set(key, {
+        until: fetchedAt.current + POLL_MS,
+        total,
+        posts: snapshot.posts.map((p) => ({
+          ...p,
+          body: "",
+          title: "",
+          path: null,
+        })),
+      });
+      if (cache.size > 6) cache.delete(cache.keys().next().value!);
+    }
+    const hit = cache.get(target + "/" + next);
+    if (snapshot && hit && hit.until > Date.now()) {
+      sequence.current++;
+      awaitingPreview.current = true;
+      showPreview(true);
+      update({ ...snapshot, posts: hit.posts, total: hit.total });
+    } else clearPosts();
+  }
   function clearPosts() {
+    awaitingPreview.current = false;
+    showPreview(false);
     sequence.current++;
     update((old) => old && { ...old, posts: [] });
   }
   function navigate(next: number) {
-    clearPosts();
+    switchList(room.id, next);
     selectPost("");
     setPage(next);
   }
@@ -123,15 +176,21 @@ export function useStudio({ me, initialCode, onMode }: StudioProps) {
     void run(async () => {
       const result = await task();
       if (result.error) throw result.error;
+      pages.current.clear();
       choose("");
       await refresh();
     }).finally(() => wait(false));
   }
   useEffect(() => {
     const load = () => {
-      if (!document.hidden) void run(refresh);
+      if (document.hidden) {
+        pages.current.clear();
+        return;
+      }
+      void run(refresh);
     };
-    load();
+    if (!seeded.current) load();
+    seeded.current = false;
     const timer = setInterval(load, POLL_MS);
     document.addEventListener("visibilitychange", load);
     return () => {
@@ -155,13 +214,25 @@ export function useStudio({ me, initialCode, onMode }: StudioProps) {
       void run(async () => {
         const ticket = sequence.current;
         await markRead(ids);
-        if (ticket === sequence.current) await refresh();
+        if (ticket !== sequence.current) return;
+        update(
+          (previous) =>
+            previous && {
+              ...previous,
+              posts: previous.posts.map((post) =>
+                ids.includes(post.id) && !post.readers.includes(me.id)
+                  ? { ...post, readers: [...post.readers, me.id] }
+                  : post,
+              ),
+            },
+        );
       });
   }, [snapshot, selectedPostId]);
   function done(id?: string) {
     setEdit("");
     drop(undefined);
     if (id) {
+      pages.current.clear();
       selectPost(id);
       if (page && edit === "new") {
         clearPosts();
@@ -183,6 +254,7 @@ export function useStudio({ me, initialCode, onMode }: StudioProps) {
     viewers,
     unread,
     unreadRooms,
+    preview,
     roots,
     threads,
     current,

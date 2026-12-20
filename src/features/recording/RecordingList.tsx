@@ -134,7 +134,7 @@ export function RecordingList({ model }: { model: StudioModel }) {
         const feedback = replies.filter((x) => x.kind === "feedback").length;
         return (
           <button
-            disabled={!!edit}
+            disabled={!!edit || model.preview}
             className={"item " + (p === current ? "active" : "")}
             key={p.id}
             onClick={() => {

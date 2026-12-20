@@ -1,26 +1,32 @@
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { db, operatorProfile, message } from "./api";
-import type { Member } from "./types/studio";
+import { loadPage, db, operatorProfile, message } from "./api";
+import type { Member, StudioPage } from "./types/studio";
 import Auth from "./features/auth/AuthForm";
 import { ADMIN_EMAIL as adminLogin } from "./config";
 import Studio from "./Studio";
 import "./style.css";
 const recovery = location.hash.includes("type=recovery");
 function App() {
+  const [initialPage, seed] = useState<StudioPage>();
   const [code, saveCode] = useState("");
   const [user, set] = useState<Member | null>(),
     [reset, recover] = useState(recovery),
     [problem, fail] = useState("");
   useEffect(() => {
+    let activeId = "";
     const { data } = db.auth.onAuthStateChange((event, s) => {
       if (event === "PASSWORD_RECOVERY") recover(true);
       if (!s) {
+        activeId = "";
+        seed(undefined);
         saveCode("");
         set(null);
         return;
       }
       const { id, user_metadata: m } = s.user;
+      if (activeId === id) return;
+      activeId = id;
       setTimeout(async () => {
         try {
           if (s.user.email === adminLogin) {
@@ -29,18 +35,15 @@ function App() {
               set(active);
             return;
           }
-          const r = await db
-            .from("members")
-            .select()
-            .eq("id", id)
-            .maybeSingle();
-          if (r.error) throw r.error;
-          const profile = r.data ?? {
+          const first = await loadPage(id, 0, false);
+          if (activeId !== id) return;
+          const member = first.members.find((person) => person.id === id);
+          const profile = member ?? {
             id,
             nickname: m.nickname || "회원",
             teacher: m.teacher === true,
           };
-          if (!r.data) {
+          if (!member) {
             const { error } = await db.from("members").insert(profile);
             if (error && error.code !== "23505") throw error;
             if (!error) {
@@ -52,10 +55,12 @@ function App() {
                 saveCode(issued.data);
             }
           }
-          if ((await db.auth.getSession()).data.session?.user.id === id)
+          if ((await db.auth.getSession()).data.session?.user.id === id) {
+            seed(member ? first : undefined);
             set(profile);
+          }
         } catch (e) {
-          fail(message(e));
+          if (activeId === id) fail(message(e));
         }
       }, 0);
     });
@@ -74,6 +79,7 @@ function App() {
     <Studio
       key={user.id + String(user.teacher)}
       me={user}
+      initialPage={initialPage?.actor === user.id ? initialPage : undefined}
       onMode={set}
       initialCode={code}
     />

@@ -24,8 +24,10 @@ try {
     path: "test.wav",
     title: "보컬 연습 2026. 12. 19.",
   }));
+  const calls = [];
   await page.route("**/rest/v1/**", (route) => {
     const table = new URL(route.request().url()).pathname.split("/").pop();
+    calls.push(table);
     return route.fulfill({
       json:
         table === "members"
@@ -56,6 +58,7 @@ try {
     page.getByRole("button", { name, exact: true }).click();
   await click("로그인");
   await page.locator(".item").first().waitFor();
+  assert.deepEqual(calls, ["studio_page"]);
   assert.equal(await page.locator(".mode-switch").count(), 0);
   for (const width of [1440, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 820 });
@@ -153,8 +156,24 @@ try {
   await page.getByText("2 / 2").waitFor();
   await page.locator(".item").last().waitFor();
   assert.equal(await page.locator(".item").count(), 1);
+  let resume;
+  const pending = new Promise((resolve) => {
+    resume = resolve;
+  });
+  await page.route(
+    "**/rest/v1/rpc/studio_page**",
+    async (route) => {
+      await pending;
+      await route.fallback();
+    },
+    { times: 1 },
+  );
   await click("이전");
-  await page.locator(".item").nth(19).waitFor();
+  const cached = page.locator(".item").nth(19);
+  await cached.waitFor();
+  assert(await cached.isDisabled());
+  resume();
+  await page.locator(".item:enabled").nth(19).waitFor();
   for (const id of ["A", "B"]) {
     data.members.push({ id, nickname: "선생님 " + id, teacher: true });
     data.pairs.push({
