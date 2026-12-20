@@ -89,6 +89,20 @@ export function Remote({
   const oldWave = useWave(legacy);
   const wave = post.peaks.length ? post.peaks : oldWave;
   const duration = post.seconds || 0;
+  const playhead = useRef<HTMLDivElement>(null);
+  const showPlayhead = pitch.visible && !!pitch.chart && duration > 0;
+  useEffect(() => {
+    const line = playhead.current,
+      el = audio.current;
+    if (!showPlayhead || !playing || !line || !el) return;
+    let frame: number;
+    const move = () => {
+      line.style.left = Math.min(100, (100 * el.currentTime) / duration) + "%";
+      frame = requestAnimationFrame(move);
+    };
+    frame = requestAnimationFrame(move);
+    return () => cancelAnimationFrame(frame);
+  }, [showPlayhead, playing, duration]);
   const dispose = useRef<() => void>(undefined);
   useEffect(() => {
     const element = audio.current!;
@@ -232,6 +246,18 @@ export function Remote({
                 />
               ))}
             </div>
+          )}
+          {showPlayhead && (
+            <div
+              ref={playhead}
+              className="pitch-playhead"
+              aria-hidden="true"
+              style={{
+                left: playing
+                  ? undefined
+                  : Math.min(100, (100 * position) / duration) + "%",
+              }}
+            />
           )}
           <input
             type="range"

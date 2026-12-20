@@ -162,8 +162,8 @@ audio:not(.deck audio) {
 }
 .pitch-line {
   position: absolute;
-  width: 100%;
-  border-top: 1px solid #dfdcd4;
+  width: 5px;
+  border-top: 1px solid #c7c1b9;
   color: var(--muted);
 }
 .pitch-line span {
@@ -174,9 +174,15 @@ audio:not(.deck audio) {
   font-size: 12px;
   font-weight: 600;
 }
-.pitch-line.active {
-  color: var(--green);
-  border-color: #8ab8a9;
+.pitch-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--accent);
+  border-radius: 2px;
+  pointer-events: none;
 }
 .pitch-plot {
   position: relative;
@@ -184,14 +190,16 @@ audio:not(.deck audio) {
   height: 100%;
   color: var(--green);
 }
-.pitch .timeline input::-webkit-slider-thumb {
-  height: 100%;
+.pitch-playhead + input::-webkit-slider-thumb {
+  width: 1px;
+  opacity: 0;
 }
-.pitch .timeline input::-moz-range-thumb {
-  height: 100%;
-  width: 3px;
-  background: var(--accent);
-  border: none;
+.pitch-playhead + input::-moz-range-thumb {
+  width: 1px;
+  opacity: 0;
+}
+.pitch-playhead + input::-moz-range-track {
+  background: transparent;
 }
 .pitch-note {
   display: block;

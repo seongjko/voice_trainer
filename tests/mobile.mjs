@@ -207,6 +207,11 @@ try {
   assert(labels.includes("도") && labels.includes("도♯"));
   assert.doesNotMatch(await first.innerText(), /최저|최고/);
   await first.locator(".pitch-plot").waitFor();
+  const line = first.locator(".pitch-playhead");
+  await first.getByLabel("재생 위치").fill("250");
+  assert.equal(await line.evaluate((el) => el.style.left), "50%");
+  assert.equal(await first.locator(".pitch-line.active").count(), 0);
+  await page.screenshot({ path: "/tmp/playhead320.png" });
   await first.getByLabel("재생 위치").fill("8");
   await first.getByText("00:08").waitFor();
   assert.equal(await first.locator("audio").evaluate((a) => a.paused), true);
@@ -227,6 +232,11 @@ try {
     () => document.querySelector(".deck audio").currentTime > 8,
   );
   assert.equal(ranges[0], 0);
+  await first.getByText("음정", { exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      parseFloat(document.querySelector(".pitch-playhead").style.left) > 1.6,
+  );
   await page.getByLabel("재생 위치").first().fill("420");
   await page.waitForFunction(() => {
     const audio = document.querySelector(".deck audio");
@@ -234,6 +244,11 @@ try {
   });
   assert(ranges.some((offset) => offset >= 600000));
   await click("일시정지");
+  await page.waitForFunction(
+    () =>
+      parseFloat(document.querySelector(".pitch-playhead").style.left) >= 84,
+  );
+  await first.getByText("파형", { exact: true }).click();
   await page.locator(".peaks").first().waitFor();
   await detail.screenshot({ path: "/tmp/detail390.png" });
   const dl = page.waitForEvent("download");

@@ -111,16 +111,7 @@ export function PitchView({
   return (
     <>
       {chart.lines.map(({ midi, y }) => (
-        <div
-          key={midi}
-          className={
-            "pitch-line" +
-            (current != null && progress > 0 && Math.round(current) === midi
-              ? " active"
-              : "")
-          }
-          style={{ top: y + "%" }}
-        >
+        <div key={midi} className="pitch-line" style={{ top: y + "%" }}>
           <span>
             {noteName(midi)}
             {chart.showOctaves && <sub>{Math.floor(midi / 12) - 2}</sub>}
