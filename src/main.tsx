@@ -90,4 +90,4 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
-if (import.meta.env.PROD) navigator.serviceWorker?.register("/sw.js");
+if (import.meta.env.PROD) navigator.serviceWorker?.register("/sw.js?audio=1");

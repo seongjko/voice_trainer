@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Download, Pause, Play } from "lucide-react";
-import { download } from "../../services/audio";
+import { download, streamRecording } from "../../services/audio";
 import type { Post } from "../../types/studio";
 import { analyze } from "./analysis";
 export const clock = (s: number) =>
@@ -87,14 +87,26 @@ export function Remote({
   const oldWave = useWave(legacy);
   const wave = post.peaks.length ? post.peaks : oldWave;
   const duration = post.seconds || 0;
-  const source = useRef("");
+  const dispose = useRef<() => void>(undefined);
   useEffect(() => {
     const element = audio.current!;
     return () => {
       element.pause();
-      if (source.current) URL.revokeObjectURL(source.current);
+      dispose.current?.();
+      element.removeAttribute("src");
+      element.load();
     };
   }, []);
+  function playbackError(el: HTMLAudioElement) {
+    if (!el.error) return;
+    dispose.current?.();
+    dispose.current = undefined;
+    el.removeAttribute("src");
+    el.load();
+    play(false);
+    seek(0);
+    warn("음성을 불러올 수 없어요. 연결과 재생 권한을 확인하세요.");
+  }
   async function toggle() {
     const el = audio.current;
     if (!el || busy || disabled) return;
@@ -105,17 +117,33 @@ export function Remote({
     warn("");
     wait(true);
     try {
-      if (!source.current) {
-        const file = await download(post.id);
-        if (audio.current !== el) return;
-        if (!post.peaks.length) analyzeLegacy(file);
-        source.current = URL.createObjectURL(file);
-        el.src = source.current;
+      if (!el.src) {
+        const stream = streamRecording(
+          post.id,
+          post.peaks.length ? undefined : analyzeLegacy,
+        );
+        if (stream) {
+          dispose.current = stream.dispose;
+          el.src = stream.url;
+        } else {
+          const file = await download(post.id);
+          if (audio.current !== el) return;
+          if (!post.peaks.length) analyzeLegacy(file);
+          const url = URL.createObjectURL(file);
+          dispose.current = () => URL.revokeObjectURL(url);
+          el.src = url;
+        }
       }
       if (document.querySelector("dialog[open]")) return;
       await el.play();
       onListen();
     } catch (e) {
+      if (
+        audio.current !== el ||
+        (e instanceof DOMException && e.name === "AbortError")
+      )
+        return;
+      if (el.error) return playbackError(el);
       warn(
         e instanceof DOMException && e.name === "NotAllowedError"
           ? "재생을 다시 눌러 주세요."
@@ -130,6 +158,7 @@ export function Remote({
       <div className="deck">
         <audio
           ref={audio}
+          onError={(event) => playbackError(event.currentTarget)}
           onPlay={(event) => {
             for (const other of document.querySelectorAll("audio"))
               if (other !== event.currentTarget) other.pause();
@@ -176,7 +205,7 @@ export function Remote({
             min={0}
             max={duration}
             step="any"
-            disabled={!source.current || !duration}
+            disabled={!audio.current?.src || !duration}
             value={position}
             onChange={(e) => {
               audio.current!.currentTime = e.target.valueAsNumber;

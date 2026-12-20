@@ -1,7 +1,9 @@
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, apikey, content-type, x-client-info",
+    "authorization, apikey, content-type, x-client-info, range",
+  "Access-Control-Expose-Headers":
+    "Accept-Ranges, Content-Range, Content-Length",
   "Cache-Control": "private, no-store",
 };
 Deno.serve(async (req) => {
@@ -20,17 +22,30 @@ Deno.serve(async (req) => {
   const path = (await row.json())[0]?.path;
   if (!path || !/^[-a-f0-9]{36}\.[a-z0-9]+$/.test(path)) return deny();
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const headers = new Headers({ authorization: "Bearer " + key, apikey: key });
+  const range = req.headers.get("range");
+  if (range && /^bytes=(?:\d+-\d*|-\d+)$/.test(range))
+    headers.set("range", range);
   const audio = await fetch(
     base + "/storage/v1/object/authenticated/vocals/" + path,
-    { headers: { authorization: "Bearer " + key, apikey: key } },
+    { headers, signal: req.signal },
   );
-  if (!audio.ok) return deny();
-  return new Response(audio.body, {
-    headers: {
-      ...cors,
-      "Content-Type":
-        audio.headers.get("content-type") || "application/octet-stream",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  if (!audio.ok && audio.status !== 416) return deny();
+  const media = new Headers(cors);
+  media.set("X-Content-Type-Options", "nosniff");
+  const bounds = audio.headers.get("content-range");
+  if (bounds) media.set("Content-Range", bounds);
+  if (audio.status === 416) {
+    await audio.body?.cancel();
+    return new Response(null, { status: 416, headers: media });
+  }
+  media.set(
+    "Content-Type",
+    audio.headers.get("content-type") || "application/octet-stream",
+  );
+  for (const name of ["accept-ranges", "content-length"]) {
+    const value = audio.headers.get(name);
+    if (value) media.set(name, value);
+  }
+  return new Response(audio.body, { status: audio.status, headers: media });
 });

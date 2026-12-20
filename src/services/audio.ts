@@ -29,12 +29,47 @@ export async function upload(
     x.send(file);
   });
 }
-export async function download(id: string) {
+async function audioRequest(id: string) {
   const token = (await db.auth.getSession()).data.session?.access_token;
-  const res = await fetch(url + "/functions/v1/vocal-audio?id=" + id, {
+  if (!token) throw Error("로그인이 필요합니다.");
+  return {
+    url: url + "/functions/v1/vocal-audio?id=" + encodeURIComponent(id),
     headers: { apikey: key, Authorization: "Bearer " + token },
-    cache: "no-store",
-  });
+  };
+}
+
+export function streamRecording(id: string, onWave?: (blob: Blob) => void) {
+  const worker = navigator.serviceWorker;
+  if (
+    !worker?.controller ||
+    new URL(worker.controller.scriptURL).searchParams.get("audio") !== "1"
+  )
+    return;
+  const path = "/_recording/" + crypto.randomUUID();
+  async function respond(event: MessageEvent) {
+    if (event.source !== worker.controller || event.data?.path !== path) return;
+    if (event.data.blob instanceof Blob) {
+      onWave?.(event.data.blob);
+      onWave = undefined;
+      return;
+    }
+    const port = event.ports[0];
+    try {
+      port.postMessage({ ...(await audioRequest(id)), needsWave: !!onWave });
+    } catch {
+      port.postMessage(null);
+    }
+  }
+  worker.addEventListener("message", respond);
+  return {
+    url: path,
+    dispose: () => worker.removeEventListener("message", respond),
+  };
+}
+
+export async function download(id: string) {
+  const { url, headers } = await audioRequest(id);
+  const res = await fetch(url, { headers, cache: "no-store" });
   if (!res.ok) throw Error("재생 권한을 확인하세요.");
   return res.blob();
 }

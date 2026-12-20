@@ -9,3 +9,76 @@ self.addEventListener("fetch", (event) => {
       ),
     );
 });
+
+self.addEventListener("install", (event) =>
+  event.waitUntil(self.skipWaiting()),
+);
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (
+    request.destination !== "audio" ||
+    url.origin !== self.location.origin ||
+    !url.pathname.startsWith("/_recording/")
+  )
+    return;
+  event.respondWith(streamAudio(event, url.pathname));
+});
+
+async function streamAudio(event, path) {
+  const client = await self.clients.get(event.clientId);
+  if (!client) return Response.error();
+  // Ask the initiating tab on every seek, including after worker restarts.
+  const { port1, port2 } = new MessageChannel();
+  const credentials = await new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 10000);
+    port1.onmessage = ({ data }) => {
+      clearTimeout(timer);
+      resolve(data);
+    };
+    client.postMessage({ path }, [port2]);
+  });
+  port1.close();
+  if (!credentials) return Response.error();
+  const { url, headers, needsWave } = credentials;
+  const range = event.request.headers.get("range");
+  if (range) headers.range = range;
+  const response = await fetch(url, {
+    headers,
+    cache: "no-store",
+    signal: event.request.signal,
+  });
+  const media = new Headers({ "Cache-Control": "private, no-store" });
+  for (const name of [
+    "Content-Type",
+    "Content-Length",
+    "Accept-Ranges",
+    "Content-Range",
+  ]) {
+    const value = response.headers.get(name);
+    if (value) media.set(name, value);
+  }
+  const bounds = /^bytes 0-(\d+)\/(\d+)$/.exec(media.get("Content-Range"));
+  if (
+    needsWave &&
+    (response.status === 200 ||
+      (bounds && Number(bounds[1]) + 1 === Number(bounds[2])))
+  ) {
+    event.waitUntil(
+      response
+        .clone()
+        .blob()
+        .then((blob) => client.postMessage({ path, blob }))
+        .catch(() => {}),
+    );
+  }
+  return new Response(response.body, {
+    status: response.status,
+    headers: media,
+  });
+}

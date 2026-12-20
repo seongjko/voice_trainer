@@ -20,7 +20,7 @@ try {
     room: "me",
     created: new Date(2026, 11, 19 - i, 11, 9).toISOString(),
     expires: new Date(Date.now() + day * 86400000).toISOString(),
-    seconds: 5,
+    seconds: 500,
     path: "test.wav",
     title: "보컬 연습 2026. 12. 19.",
   }));
@@ -87,7 +87,7 @@ try {
       .screenshot({ path: "/tmp/header" + width + ".png" });
     await page.screenshot({ path: "/tmp/studio" + width + ".png" });
   }
-  const wav = Buffer.alloc(80044);
+  const wav = Buffer.alloc(8000044);
   wav.write("RIFF");
   wav.writeUInt32LE(wav.length - 8, 4);
   wav.write("WAVEfmt ", 8);
@@ -102,18 +102,65 @@ try {
   ])
     wav.writeUInt16LE(value, offset);
   wav.write("data", 36);
-  wav.writeUInt32LE(80000, 40);
+  wav.writeUInt32LE(wav.length - 44, 40);
   for (let i = 44; i < wav.length; i += 2)
     wav.writeInt16LE(9000 * Math.sin(i / 2000) * Math.sin(i / 10), i);
-  await page.route("**/functions/v1/vocal-audio**", (r) =>
-    r.fulfill({ body: wav, contentType: "audio/wav" }),
-  );
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const [worker] = page.context().serviceWorkers();
+  // Hold the tail indefinitely so a player waiting for the entire file fails.
+  await worker.evaluate(() => {
+    const original = self.fetch;
+    self.fetch = async (...args) => {
+      const response = await original(...args);
+      if (!response.headers.get("content-range")?.startsWith("bytes 0-"))
+        return response;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(bytes.slice(0, 600000));
+          },
+        }),
+        { status: 206, headers: response.headers },
+      );
+    };
+  });
+  const ranges = [];
+  await page.context().route("**/functions/v1/vocal-audio**", async (route) => {
+    const headers = await route.request().allHeaders();
+    if (!headers.range)
+      return route.fulfill({ body: wav, contentType: "audio/wav" });
+    assert.equal(headers.authorization, "Bearer local");
+    const start = Number(/^bytes=(\d+)-/.exec(headers.range)[1]);
+    ranges.push(start);
+    return route.fulfill({
+      status: 206,
+      body: wav.subarray(start),
+      contentType: "audio/wav",
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Expose-Headers": "Content-Range, Accept-Ranges",
+        "Accept-Ranges": "bytes",
+        "Content-Range": `bytes ${start}-${wav.length - 1}/${wav.length}`,
+      },
+    });
+  });
   await page.locator(".post-title").first().click();
   const detail = page.locator("#detail");
   await detail.getByLabel("개인 메모 작성").waitFor();
   await detail.screenshot({ path: "/tmp/detail320.png" });
   await page.setViewportSize({ width: 390, height: 820 });
   await page.getByRole("button", { name: "재생", exact: true }).first().click();
+  await page.waitForFunction(
+    () => document.querySelector(".deck audio").currentTime > 0,
+  );
+  assert.equal(ranges[0], 0);
+  await page.getByLabel("재생 위치").first().fill("420");
+  await page.waitForFunction(() => {
+    const audio = document.querySelector(".deck audio");
+    return !audio.seeking && audio.currentTime > 420;
+  });
+  assert(ranges.some((offset) => offset >= 600000));
   await click("일시정지");
   await page.locator(".peaks").first().waitFor();
   await detail.screenshot({ path: "/tmp/detail390.png" });

@@ -4,7 +4,7 @@ const server = await preview({
   preview: { host: "127.0.0.1", port: 4175, strictPort: true },
 });
 try {
-  for (const name of ["ui", "self-connection", "mobile"]) {
+  for (const name of ["audio", "ui", "self-connection", "mobile"]) {
     await new Promise((resolve, reject) => {
       const test = spawn(process.execPath, ["tests/" + name + ".mjs"], {
         stdio: "inherit",
