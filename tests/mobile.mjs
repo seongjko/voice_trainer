@@ -193,7 +193,10 @@ try {
   wav.write("data", 36);
   wav.writeUInt32LE(wav.length - 44, 40);
   for (let i = 44; i < wav.length; i += 2)
-    wav.writeInt16LE(9000 * Math.sin(i / 2000) * Math.sin(i / 10), i);
+    wav.writeInt16LE(
+      9000 * (Math.sin(i / 10) + (i >= 3200044 ? 1.1 : 0.1) * Math.sin(i / 5)),
+      i,
+    );
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   const [worker] = page.context().serviceWorkers();
   // Hold the tail indefinitely so a player waiting for the entire file fails.
@@ -247,7 +250,7 @@ try {
   await first.getByText("음정", { exact: true }).click();
   await first.locator(".pitch-plot").waitFor();
   await saved;
-  await first.getByText(/음색 안정 구간 .*%/).waitFor();
+  await first.getByText("음색 변화 지점").waitFor();
   assert.equal(fullDownloads, 1);
   await page.reload();
   await first.getByText("음정", { exact: true }).click();
@@ -258,7 +261,11 @@ try {
   resumePitch();
   await first.locator(".pitch-plot").waitFor();
   assert.equal(fullDownloads, 1);
-  await first.getByText(/음색 안정 구간 .*%/).waitFor();
+  await first.getByText("음색 변화 지점").waitFor();
+  assert.equal(await first.locator(".timbre-point").count(), 1);
+  await first.getByRole("button", { name: "03:20 음색 변화" }).click();
+  await first.getByText("03:20").waitFor();
+  assert.doesNotMatch(await first.innerText(), /안정|%/);
   assert.equal(saves, 1);
   assert.equal(lookups, 2);
   const labels = await first.locator(".pitch-line span").allTextContents();

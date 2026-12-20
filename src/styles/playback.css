@@ -217,29 +217,26 @@ audio:not(.deck audio) {
     grid-column: 1/-1;
   }
 }
-.pitch-note {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  flex-wrap: wrap;
+
+.timeline button.timbre-point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: transparent;
 }
-.pitch-note strong {
-  color: var(--ink);
-}
-.timbre-legend {
-  display: flex;
-  gap: 9px;
-}
-.timbre-legend span::before {
+.timbre-point::before,
+.timbre-legend::before {
   content: "";
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: var(--green);
-  margin-right: 4px;
+  background: #8054be;
+  box-shadow: 0 0 0 2px white;
 }
-.timbre-legend span + span::before {
-  background: var(--hot);
+.timbre-legend::before {
+  margin-right: 6px;
 }

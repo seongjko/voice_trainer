@@ -9,8 +9,6 @@ import {
 } from "../../services/pitch";
 import { noteName } from "./pitch";
 
-import { stablePercent } from "./timbre";
-
 function graph(notes: Notes, flags?: number[]) {
   const voiced = notes.filter((n) => n !== null);
   if (!voiced.length) return;
@@ -25,26 +23,20 @@ function graph(notes: Notes, flags?: number[]) {
     const midi = top - i * step;
     return { midi, y: yAt(midi) };
   });
-  const percent = flags ? stablePercent(flags) : null;
-  const paths = ["", "", ""];
-  let previous = "",
-    lastFlag = -1;
+  let path = "";
+  const markers: { fraction: number; y: number }[] = [];
   notes.forEach((n, i) => {
-    if (n === null) {
-      previous = "";
-      return;
-    }
-    const point =
-      (((i + 0.5) * 1000) / notes.length).toFixed(1) + " " + yAt(n).toFixed(1);
-    const flag = percent === null ? 0 : (flags?.[i] ?? 0);
-    if (previous) {
-      if (lastFlag !== flag) paths[flag] += "M" + previous;
-      paths[flag] += "L" + point;
-    }
-    lastFlag = previous ? flag : -1;
-    previous = point;
+    if (n === null) return;
+    const fraction = (i + 0.5) / notes.length;
+    const y = yAt(n);
+    path +=
+      (notes[i - 1] == null ? "M" : "L") +
+      (fraction * 1000).toFixed(1) +
+      " " +
+      y.toFixed(1);
+    if (flags?.[i] === 2 && flags[i - 1] !== 2) markers.push({ fraction, y });
   });
-  return { paths, percent, lines, showOctaves: intervals * step >= 12 };
+  return { path, markers, lines, showOctaves: intervals * step >= 12 };
 }
 
 export function usePitch(id: string, blob?: Blob) {
@@ -134,9 +126,7 @@ export function usePitch(id: string, blob?: Blob) {
     show(next);
   }
   const summary = flags
-    ? chart?.percent != null
-      ? "음색 안정 구간 " + chart.percent + "%"
-      : "음색을 비교할 구간이 짧아요"
+    ? ""
     : phase === "failed"
       ? "음색을 불러오지 못했어요. 음정을 다시 눌러 주세요."
       : "음색 분석 중…";
@@ -174,21 +164,15 @@ export function PitchView({
             : "시간별 음높이"
         }
       >
-        {chart.paths.map(
-          (path, i) =>
-            path && (
-              <path
-                key={i}
-                d={path}
-                fill="none"
-                stroke={["var(--muted)", "var(--green)", "var(--hot)"][i]}
-                strokeWidth="2"
-                vectorEffect="non-scaling-stroke"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-            ),
-        )}
+        <path
+          d={chart.path}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
       </svg>
     </>
   );

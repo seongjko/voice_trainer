@@ -12,11 +12,9 @@ export function trackTimbre(
     (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (length - 1)),
   );
   const hop = samples.length / notes.length;
-  const history: number[][] = [];
-  const limit = Math.max(1, Math.round((rate * 0.32) / hop));
+  const profiles = new Array<number[] | undefined>(notes.length);
   for (const [index, note] of notes.entries()) {
     if (note === null) {
-      history.length = 0;
       continue;
     }
     const hz = 440 * 2 ** ((note - 69) / 12);
@@ -42,30 +40,53 @@ export function trackTimbre(
     }
     const norm = Math.hypot(...magnitudes);
     if (norm < length * 0.0005) {
-      history.length = 0;
       continue;
     }
-    const profile = magnitudes.map((x) => x / norm);
-    if (history.length) {
-      const similarity =
-        history.reduce(
-          (sum, prev) =>
-            sum + prev.reduce((dot, x, i) => dot + x * profile[i], 0),
-          0,
-        ) / history.length;
-      // Heuristic for a local change in harmonic balance, not a vocal grade.
-      flags[index] = similarity >= 0.94 ? 1 : 2;
+    profiles[index] = magnitudes.map((x) => x / norm);
+    flags[index] = 1;
+  }
+
+  // Require a consistent sound on both sides of a potential boundary.
+  const width = Math.max(2, Math.round((rate * 0.16) / hop));
+  const gap = Math.floor((rate * 0.08) / hop);
+  function side(start: number, step: number) {
+    const frames: number[][] = [];
+    let skipped = 0;
+    for (
+      let i = start;
+      i >= 0 && i < profiles.length && frames.length < width;
+      i += step
+    ) {
+      const frame = profiles[i];
+      if (frame) frames.push(frame);
+      else if (frames.length || ++skipped > gap) break;
     }
-    history.push(profile);
-    if (history.length > limit) history.shift();
+    if (frames.length < 2) return;
+    const sum = frames.reduce(
+      (total, frame) => total.map((x, j) => x + frame[j]),
+      [0, 0, 0, 0, 0],
+    );
+    const norm = Math.hypot(...sum);
+    if (norm / frames.length < 0.98) return;
+    return sum.map((x) => x / norm);
+  }
+  const strength = profiles.map((profile, i) => {
+    if (!profile) return 0;
+    const left = side(i - 1, -1),
+      right = side(i, 1);
+    if (!left || !right) return 0;
+    const similarity = left.reduce((sum, x, j) => sum + x * right[j], 0);
+    return similarity < 0.94 ? 1 - similarity : 0;
+  });
+  let last = -1;
+  for (const [i, value] of strength.entries()) {
+    if (!value) continue;
+    if (last >= 0 && i - last < width) {
+      if (value <= strength[last]) continue;
+      flags[last] = 1;
+    }
+    flags[i] = 2;
+    last = i;
   }
   return flags;
-}
-
-export function stablePercent(flags: number[]) {
-  const measured = flags.filter((flag) => flag === 1 || flag === 2);
-  if (measured.length < 5) return null;
-  return Math.round(
-    (measured.filter((flag) => flag === 1).length * 100) / measured.length,
-  );
 }

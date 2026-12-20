@@ -20,10 +20,7 @@ for (const [hz, name] of [
 assert(trackPitch(tone(0), 12000).every((n) => n === null));
 console.log("pitch ok");
 
-import {
-  trackTimbre,
-  stablePercent,
-} from "../src/features/recording/timbre.ts";
+import { trackTimbre } from "../src/features/recording/timbre.ts";
 function sweep(change) {
   let phase = 0;
   const samples = Float32Array.from({ length: 24000 }, (_, i) => {
@@ -37,13 +34,27 @@ function sweep(change) {
   });
   return trackTimbre(samples, 12000, trackPitch(samples, 12000));
 }
-assert.equal(stablePercent(sweep(false)), 100);
-const changed = sweep(true);
-assert(changed.slice(25, 30).includes(2));
-assert(stablePercent(changed) < 100);
-assert.equal(
-  stablePercent(trackTimbre(tone(0), 12000, trackPitch(tone(0), 12000))),
-  null,
+const points = (flags) => flags.flatMap((flag, i) => (flag === 2 ? [i] : []));
+assert.deepEqual(points(sweep(false)), []);
+assert.deepEqual(points(sweep(true)), [25]);
+assert.deepEqual(
+  points(trackTimbre(tone(0), 12000, trackPitch(tone(0), 12000))),
+  [],
 );
-assert.equal(stablePercent([0, 1, 1, 1, 1, 2, 0]), 80);
-console.log("timbre ok");
+function scale(change) {
+  let phase = 0;
+  const samples = Float32Array.from({ length: 48000 }, (_, i) => {
+    phase +=
+      (2 * Math.PI * [261.63, 293.66, 329.63, 349.23][Math.floor(i / 12000)]) /
+      12000;
+    return (
+      0.25 *
+      (Math.sin(phase) +
+        (change && i >= 36000 ? 1.1 : 0.1) * Math.sin(phase * 2))
+    );
+  });
+  return points(trackTimbre(samples, 12000, trackPitch(samples, 12000)));
+}
+assert.deepEqual(scale(false), []);
+assert.deepEqual(scale(true), [75]);
+console.log("timbre change points ok");
