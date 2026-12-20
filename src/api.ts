@@ -53,9 +53,11 @@ export async function loadPage(
   page: number,
   directory: boolean,
   waiting = false,
+  starred = false,
 ): Promise<StudioPage> {
   const { data, error } = await db.rpc("board_page", {
     waiting,
+    starred_only: starred,
     selected,
     page_number: page,
     page_size: PAGE_SIZE,

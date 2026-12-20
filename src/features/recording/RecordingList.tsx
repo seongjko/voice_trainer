@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Inbox,
+  Star,
 } from "lucide-react";
 import { db } from "../../api";
 import { PAGE_SIZE } from "../../config";
@@ -47,7 +48,9 @@ export function RecordingList({ model: m }: { model: StudioModel }) {
       : peer(room) +
         (!me.teacher && room.tutor !== me.instructor ? " 선생님" : "");
   const privacy = home
-    ? "선택한 녹음만 선생님과 공유해요."
+    ? m.starred
+      ? "별표는 나에게만 보여요. 음성은 14일간 보관돼요."
+      : "선택한 녹음만 선생님과 공유해요."
     : aggregate
       ? m.waiting
         ? "아직 답변하지 않은 수강생 녹음이에요."
@@ -89,7 +92,7 @@ export function RecordingList({ model: m }: { model: StudioModel }) {
       <div className="feed-heading">
         <div>
           <h2>
-            {title} <span aria-hidden="true">{total}</span>
+            {title} {!home && <span aria-hidden="true">{total}</span>}
           </h2>
           <p>
             {aggregate ? <Inbox /> : <LockKeyhole />}
@@ -124,15 +127,29 @@ export function RecordingList({ model: m }: { model: StudioModel }) {
         )}
       </div>
       <div className="feed-tools">
-        <strong>
-          {m.waiting
-            ? "답변할 녹음"
-            : aggregate
-              ? "전체 게시글"
-              : home
-                ? "연습 기록"
-                : "게시글"}
-        </strong>
+        {home ? (
+          <div className="practice-tabs" role="group" aria-label="연습 목록">
+            <button
+              disabled={!!edit}
+              aria-pressed={!m.starred}
+              onClick={() => m.selectStars(false)}
+            >
+              연습 기록
+            </button>
+            <button
+              disabled={!!edit}
+              aria-pressed={m.starred}
+              onClick={() => m.selectStars(true)}
+            >
+              <Star />
+              잘된 연습
+            </button>
+          </div>
+        ) : (
+          <strong>
+            {m.waiting ? "답변할 녹음" : aggregate ? "전체 게시글" : "게시글"}
+          </strong>
+        )}
         <span className="tool-spacer" />
         {!home && !aggregate && (
           <button
@@ -174,26 +191,35 @@ export function RecordingList({ model: m }: { model: StudioModel }) {
             ) : (
               <img src="/studio.svg" alt="" width="192" />
             )}
-            <h3>
-              {me.teacher
-                ? m.waiting
-                  ? "모든 피드백을 마쳤어요"
-                  : m.rooms.length
-                    ? "아직 올라온 녹음이 없어요"
-                    : "수강생의 연결 요청을 기다리고 있어요"
-                : home
-                  ? "첫 연습을 녹음해 보세요"
-                  : "첫 녹음을 올려 보세요"}
-            </h3>
-            <p>
-              {me.teacher
-                ? m.rooms.length
-                  ? "새 연습이 올라오면 여기에 표시돼요."
-                  : "오른쪽 위에서 요청을 확인할 수 있어요."
-                : home
-                  ? "녹음 버튼을 누르거나 음성 파일을 첨부하세요."
-                  : "이곳에서 녹음하고 선생님에게 질문을 남겨 보세요."}
-            </p>
+            {m.starred ? (
+              <>
+                <h3>아직 별표를 표시한 연습이 없어요</h3>
+                <p>다시 듣고 싶은 녹음에 별표를 눌러 보세요.</p>
+              </>
+            ) : (
+              <>
+                <h3>
+                  {me.teacher
+                    ? m.waiting
+                      ? "모든 피드백을 마쳤어요"
+                      : m.rooms.length
+                        ? "아직 올라온 녹음이 없어요"
+                        : "수강생의 연결 요청을 기다리고 있어요"
+                    : home
+                      ? "첫 연습을 녹음해 보세요"
+                      : "첫 녹음을 올려 보세요"}
+                </h3>
+                <p>
+                  {me.teacher
+                    ? m.rooms.length
+                      ? "새 연습이 올라오면 여기에 표시돼요."
+                      : "오른쪽 위에서 요청을 확인할 수 있어요."
+                    : home
+                      ? "녹음 버튼을 누르거나 음성 파일을 첨부하세요."
+                      : "이곳에서 녹음하고 선생님에게 질문을 남겨 보세요."}
+                </p>
+              </>
+            )}
           </div>
         ))}
       {roots.map((post, i) => (

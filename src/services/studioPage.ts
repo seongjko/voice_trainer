@@ -78,6 +78,7 @@ function post(value: unknown): Post {
     readers: list(p.readers, text),
     boards: list(p.boards ?? [], text),
     posted: date(p.posted ?? p.created),
+    starred: bool(p.starred ?? false),
     peaks: list(p.peaks ?? [], number).map((n) => n / 100),
   };
 }

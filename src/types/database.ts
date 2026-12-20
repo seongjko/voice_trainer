@@ -281,6 +281,37 @@ export type Database = {
         }
         Relationships: []
       }
+      recording_stars: {
+        Row: {
+          owner: string
+          recording: string
+        }
+        ComputedFields: never
+        Insert: {
+          owner: string
+          recording: string
+        }
+        Update: {
+          owner?: string
+          recording?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recording_stars_owner_fkey"
+            columns: ["owner"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recording_stars_recording_fkey"
+            columns: ["recording"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       requests: {
         Row: {
           pupil: string
@@ -379,6 +410,7 @@ export type Database = {
           page_number: number
           page_size: number
           selected: string
+          starred_only?: boolean
           waiting: boolean
         }
         Returns: Json

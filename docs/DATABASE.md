@@ -7,6 +7,7 @@
 | requests, pairs | 수강생이 요청한다. 해당 선생님의 수락으로 연결 UUID와 accepted_at이 생성된다. |
 | posts | room이 회원 UUID이면 개인 연습실이고 연결 UUID이면 두 사람 전용이다. parent는 원본 녹음 UUID다. |
 | board_shares | 개인 녹음 UUID와 연결 UUID를 묶는다. 양쪽 중 하나가 삭제되면 참조도 사라진다. |
+| recording_stars | 수강생이 본인의 유효한 녹음에 표시한 별표다. 작성자만 읽고 변경하며 원본 삭제 시 함께 지운다. |
 | post_reads | 게시물과 읽은 회원이 복합 기본 키다. 본인 기록 및 자기 게시물에 대한 기록만 조회한다. |
 | daily_uploads | 작성자별 UTC 일자와 음성 업로드 예약 횟수를 원자적으로 갱신한다. |
 | practice_recovery | 인증 계정별 코드 지문과 예약 종료 시각만 보관한다. |
@@ -19,7 +20,7 @@
 
 ## 변경 순서
 
-이미 적용된 SQL은 수정하거나 반복 실행하지 않는다. 배포 순서는 post_contract, studio_page, recovery_lease, recover-practice 함수, access_guards, boards다. access_guards에서 이전 코드 소비 함수의 서비스 역할 실행 권한을 회수한다. Management API로 적용한 이력과 CLI의 마이그레이션 이력은 다를 수 있다.
+이미 적용된 SQL은 수정하거나 반복 실행하지 않는다. 배포 순서는 post_contract, studio_page, recovery_lease, recover-practice 함수, access_guards, boards, recording_stars다. 새 웹앱보다 먼저 recording_stars를 적용한다. 기존 board_page 호출은 starred_only 기본값 false로 호환된다. access_guards에서 이전 코드 소비 함수의 서비스 역할 실행 권한을 회수한다. Management API로 적용한 이력과 CLI의 마이그레이션 이력은 다를 수 있다.
 
 Supabase CLI를 인증한 뒤 스키마를 변경할 때 아래처럼 공개 스키마의 타입을 다시 생성한다. 생성에 성공한 경우에만 교체한다.
 

@@ -27,6 +27,13 @@ begin
  values(pupil_id,pupil_id,true,now(),now()+interval '1 day','after') returning id into root_id;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',pupil_id)::text,true);
  execute 'set local role authenticated';
+ insert into public.recording_stars values(pupil_id,old_id);
+ result:=public.board_page(pupil_id,0,1,false,false,true);
+ if (result->>'total')::int<>1 or result#>>'{posts,0,id}' is distinct from old_id::text
+  or result#>>'{posts,0,starred}' is distinct from 'true' then raise exception 'star pagination'; end if;
+ delete from public.recording_stars where recording=old_id;
+ if (public.board_page(pupil_id,0,20,false,false,true)->>'total')::int<>0 then raise exception 'unstar'; end if;
+ insert into public.recording_stars values(pupil_id,root_id);
  code:=public.new_recovery_code();
  note_id:=(public.compose(pupil_id,'','personal',root_id,null,null)).id;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',first_id)::text,true);
@@ -47,6 +54,11 @@ begin
  result:=public.studio_page(pupil_id,1,1,false);
  if (result->>'total')::int<>2 or result#>>'{posts,0,id}' is distinct from old_id::text then raise exception 'pagination';end if;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',first_id)::text,true);
+ if exists(select from public.recording_stars) then raise exception 'private star leaked'; end if;
+ begin
+   insert into public.recording_stars values(first_id,root_id);
+   raise exception 'teacher starred student recording';
+ exception when insufficient_privilege then null; end;
  perform public.mark_read(array[root_id,root_id,note_id,old_id]);
  result:=public.studio_page(link1,0,20,false);
  if (result->>'total')::int<>1 or jsonb_array_length(result->'posts')<>2

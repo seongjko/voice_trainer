@@ -22,6 +22,7 @@ export type Post = Pick<
   seconds: number;
   readers: string[];
   boards: string[];
+  starred: boolean;
   peaks: number[];
   posted: string;
 };

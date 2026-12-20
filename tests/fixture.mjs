@@ -8,6 +8,7 @@ export function studioPage(
   const roots = posts.filter(
     (p) =>
       !p.parent &&
+      (!args.starred_only || p.starred) &&
       (p.room === selected ||
         p.boards?.includes(selected) ||
         (actor.teacher && selected === actor.id)) &&

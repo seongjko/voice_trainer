@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { composePost } from "../../services/audio";
-import { message } from "../../api";
+import { db, message } from "../../api";
 import {
   Mic,
+  Star,
   Paperclip,
   Send,
   LockKeyhole,
@@ -72,7 +73,8 @@ function Reply({ model: m, post: p }: Props) {
   );
 }
 function Discussion({ model: m, post }: Props) {
-  const { me, home, thread, edit } = m;
+  const { me, thread, edit } = m;
+  const home = m.home && post.room === me.id;
   const [attachment, attach] = useState<File>();
   const [draft, write] = useState("");
   const [sending, wait] = useState(false);
@@ -219,7 +221,8 @@ function Discussion({ model: m, post }: Props) {
   );
 }
 export function RecordingCard({ model: m, post: p }: Props) {
-  const { me, home, preview } = m;
+  const { me, preview } = m;
+  const home = m.home && p.room === me.id;
   const opened = m.current?.id === p.id;
   const replies = m.threads.get(p.id) ?? [];
   const fresh = [p, ...replies].some(m.unread);
@@ -238,6 +241,12 @@ export function RecordingCard({ model: m, post: p }: Props) {
     >
       <div className="post-top">
         <div className="post-meta">
+          {m.starred && !home && (
+            <strong>
+              {m.name(m.rooms.find((r) => r.id === p.room)?.tutor ?? "")} 선생님
+              게시판
+            </strong>
+          )}
           {me.teacher && <strong>{m.name(p.author)}</strong>}
           {!p.automatic_title && (
             <time>{time.format(new Date(p.created))}</time>
@@ -268,6 +277,26 @@ export function RecordingCard({ model: m, post: p }: Props) {
             </span>
           )}
         </div>
+        {!me.teacher && me.id === p.author && (
+          <button
+            className="icon favorite"
+            disabled={preview || m.busy || !!m.edit}
+            aria-label={p.starred ? "별표 해제" : "별표 추가"}
+            title={p.starred ? "별표 해제" : "잘된 연습에 추가"}
+            aria-pressed={p.starred}
+            onClick={() =>
+              m.change(() => {
+                const table = db.from("recording_stars");
+                const star = { owner: me.id, recording: p.id };
+                return p.starred
+                  ? table.delete().match(star)
+                  : table.insert(star);
+              })
+            }
+          >
+            <Star />
+          </button>
+        )}
         <PostMenu model={m} post={p} />
       </div>
       <h3>
