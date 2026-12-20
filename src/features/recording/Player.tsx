@@ -280,7 +280,13 @@ export function Remote({
       </div>
       {pitch.visible && pitch.chart && (
         <small className="pitch-note">
-          반주가 섞이면 음정이 다르게 표시될 수 있어요.
+          <strong>{pitch.summary}</strong>
+          {pitch.chart.percent != null && (
+            <span className="timbre-legend">
+              <span>일정</span>
+              <span>변화</span>
+            </span>
+          )}
         </small>
       )}
       {pitch.visible && pitch.unsaved && (

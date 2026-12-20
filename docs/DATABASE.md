@@ -7,6 +7,7 @@
 | requests, pairs | 수강생이 요청한다. 해당 선생님의 수락으로 연결 UUID와 accepted_at이 생성된다. |
 | posts | room이 회원 UUID이면 개인 연습실이고 연결 UUID이면 두 사람 전용이다. parent는 원본 녹음 UUID다. |
 | board_shares | 개인 녹음 UUID와 연결 UUID를 묶는다. 양쪽 중 하나가 삭제되면 참조도 사라진다. |
+| recording_timbre | 음정 표본마다 비교 불가(0), 일정(1), 변화(2)를 저장한다. 음정 결과와 접근 권한 및 삭제 시점이 같다. |
 | recording_pitch | 녹음별 분석 결과 한 건을 저장한다. MIDI 음번호의 100배인 정수 배열이며 0은 무성 구간이다. 원본을 볼 수 있는 사용자만 조회와 최초 저장이 가능하며 원본 삭제 시 함께 지운다. |
 | recording_stars | 수강생이 본인의 유효한 녹음에 표시한 별표다. 작성자만 읽고 변경하며 원본 삭제 시 함께 지운다. |
 | post_reads | 게시물과 읽은 회원이 복합 기본 키다. 본인 기록 및 자기 게시물에 대한 기록만 조회한다. |
@@ -21,7 +22,7 @@
 
 ## 변경 순서
 
-이미 적용된 SQL은 수정하거나 반복 실행하지 않는다. 배포 순서는 post_contract, studio_page, recovery_lease, recover-practice 함수, access_guards, boards, recording_stars, recording_pitch다. 새 웹앱보다 먼저 해당 마이그레이션을 적용한다. 기존 board_page 호출은 starred_only 기본값 false로 호환된다. access_guards에서 이전 코드 소비 함수의 서비스 역할 실행 권한을 회수한다. Management API로 적용한 이력과 CLI의 마이그레이션 이력은 다를 수 있다.
+이미 적용된 SQL은 수정하거나 반복 실행하지 않는다. 배포 순서는 post_contract, studio_page, recovery_lease, recover-practice 함수, access_guards, boards, recording_stars, recording_pitch, recording_timbre다. 새 웹앱보다 먼저 해당 마이그레이션을 적용한다. 기존 board_page 호출은 starred_only 기본값 false로 호환된다. access_guards에서 이전 코드 소비 함수의 서비스 역할 실행 권한을 회수한다. Management API로 적용한 이력과 CLI의 마이그레이션 이력은 다를 수 있다.
 
 Supabase CLI를 인증한 뒤 스키마를 변경할 때 아래처럼 공개 스키마의 타입을 다시 생성한다. 생성에 성공한 경우에만 교체한다.
 

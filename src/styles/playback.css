@@ -217,3 +217,29 @@ audio:not(.deck audio) {
     grid-column: 1/-1;
   }
 }
+.pitch-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pitch-note strong {
+  color: var(--ink);
+}
+.timbre-legend {
+  display: flex;
+  gap: 9px;
+}
+.timbre-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  margin-right: 4px;
+}
+.timbre-legend span + span::before {
+  background: var(--hot);
+}

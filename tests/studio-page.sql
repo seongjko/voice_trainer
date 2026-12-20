@@ -37,6 +37,11 @@ begin
  insert into public.recording_stars values(pupil_id,root_id);
  insert into public.recording_pitch values(root_id,array[6000,0,6150]::smallint[]);
  insert into public.recording_pitch values(root_id,array[0]::smallint[]) on conflict do nothing;
+ begin
+   insert into public.recording_timbre values(root_id,array[1,2]::smallint[]);
+   raise exception 'mismatched timbre length';
+ exception when insufficient_privilege then null;end;
+ insert into public.recording_timbre values(root_id,array[0,0,1]::smallint[]);
  if (select cents[1] from public.recording_pitch where recording=root_id) is distinct from 6000 then raise exception 'pitch overwritten'; end if;
  begin
    update public.recording_pitch set cents=array[0]::smallint[] where recording=root_id;
@@ -46,6 +51,7 @@ begin
  note_id:=(public.compose(pupil_id,'','personal',root_id,null,null)).id;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',first_id)::text,true);
  if exists(select from public.recording_pitch where recording=root_id) then raise exception 'private pitch leaked';end if;
+ if exists(select from public.recording_timbre where recording=root_id) then raise exception 'private timbre leaked';end if;
  if exists(select from public.posts where id=root_id) then raise exception 'private practice leaked';end if;
  begin
    perform public.compose(link1,'','hidden',root_id,null,null);
@@ -64,6 +70,7 @@ begin
  if (result->>'total')::int<>2 or result#>>'{posts,0,id}' is distinct from old_id::text then raise exception 'pagination';end if;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',first_id)::text,true);
  if not exists(select from public.recording_pitch where recording=root_id) then raise exception 'shared pitch missing'; end if;
+ if not exists(select from public.recording_timbre where recording=root_id) then raise exception 'shared timbre missing'; end if;
  if exists(select from public.recording_stars) then raise exception 'private star leaked'; end if;
  begin
    insert into public.recording_stars values(first_id,root_id);
@@ -91,6 +98,7 @@ begin
    then raise exception 'author receipts';end if;
  perform public.post_action(root_id,'delete');
  if exists(select from public.recording_pitch where recording=root_id) then raise exception 'deleted pitch leaked';end if;
+ if exists(select from public.recording_timbre where recording=root_id) then raise exception 'deleted timbre leaked';end if;
  if exists(select from public.posts where id in(note_id,feedback_id)) then raise exception 'orphaned replies';end if;
  execute 'reset role';
  if public.reserve_recovery(login,code) is distinct from pupil_id then raise exception 'reservation';end if;

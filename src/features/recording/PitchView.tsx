@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { download } from "../../services/audio";
 import { WAVE_SAMPLE_RATE } from "../../config";
-import { loadPitch, savePitch, type Notes } from "../../services/pitch";
+import {
+  loadPitch,
+  savePitch,
+  saveTimbre,
+  type Notes,
+} from "../../services/pitch";
 import { noteName } from "./pitch";
 
-function graph(notes: Notes) {
+import { stablePercent } from "./timbre";
+
+function graph(notes: Notes, flags?: number[]) {
   const voiced = notes.filter((n) => n !== null);
   if (!voiced.length) return;
   const low = Math.floor(Math.min(...voiced)),
@@ -18,20 +25,32 @@ function graph(notes: Notes) {
     const midi = top - i * step;
     return { midi, y: yAt(midi) };
   });
-  let path = "";
+  const percent = flags ? stablePercent(flags) : null;
+  const paths = ["", "", ""];
+  let previous = "",
+    lastFlag = -1;
   notes.forEach((n, i) => {
-    if (n === null) return;
-    const x = ((i + 0.5) * 1000) / notes.length,
-      y = yAt(n);
-    path +=
-      (notes[i - 1] == null ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1);
+    if (n === null) {
+      previous = "";
+      return;
+    }
+    const point =
+      (((i + 0.5) * 1000) / notes.length).toFixed(1) + " " + yAt(n).toFixed(1);
+    const flag = percent === null ? 0 : (flags?.[i] ?? 0);
+    if (previous) {
+      if (lastFlag !== flag) paths[flag] += "M" + previous;
+      paths[flag] += "L" + point;
+    }
+    lastFlag = previous ? flag : -1;
+    previous = point;
   });
-  return { path, lines, showOctaves: intervals * step >= 12 };
+  return { paths, percent, lines, showOctaves: intervals * step >= 12 };
 }
 
 export function usePitch(id: string, blob?: Blob) {
   const [visible, show] = useState(false);
   const [notes, setNotes] = useState<Notes>();
+  const [flags, setFlags] = useState<number[]>();
   const [attempt, retry] = useState(0);
   const [phase, setPhase] = useState<
     "lookup" | "download" | "analysis" | "failed"
@@ -40,7 +59,7 @@ export function usePitch(id: string, blob?: Blob) {
   existing.current = blob;
   const [unsaved, setUnsaved] = useState(false);
   useEffect(() => {
-    if (!attempt || notes) return;
+    if (!attempt) return;
     const controller = new AbortController();
     const { signal } = controller;
     let worker: Worker | undefined;
@@ -49,8 +68,11 @@ export function usePitch(id: string, blob?: Blob) {
       const cached = await loadPitch(id, signal);
       signal.throwIfAborted();
       if (cached) {
-        setNotes(cached);
-        return;
+        setNotes(cached.notes);
+        if (cached.flags || !cached.notes.some((n) => n !== null)) {
+          setFlags(cached.flags ?? []);
+          return;
+        }
       }
       setPhase("download");
       const file = existing.current ?? (await download(id, signal));
@@ -67,10 +89,17 @@ export function usePitch(id: string, blob?: Blob) {
       worker = new Worker(new URL("./pitch.worker.ts", import.meta.url), {
         type: "module",
       });
-      worker.onmessage = ({ data }: MessageEvent<Notes>) => {
+      worker.onmessage = ({
+        data,
+      }: MessageEvent<{ notes: Notes; flags: number[] }>) => {
         if (signal.aborted) return;
-        void savePitch(id, data).catch(() => setUnsaved(true));
-        setNotes(data);
+        async function persist() {
+          if (!cached) await savePitch(id, data.notes);
+          await saveTimbre(id, data.flags);
+        }
+        void persist().catch(() => setUnsaved(true));
+        setNotes(data.notes);
+        setFlags(data.flags);
         worker?.terminate();
       };
       worker.onerror = () => {
@@ -78,9 +107,10 @@ export function usePitch(id: string, blob?: Blob) {
         worker?.terminate();
       };
       const samples = buffer.getChannelData(0);
-      worker.postMessage({ samples, rate: buffer.sampleRate }, [
-        samples.buffer,
-      ]);
+      worker.postMessage(
+        { samples, rate: buffer.sampleRate, notes: cached?.notes },
+        [samples.buffer],
+      );
     }
     void analyze().catch(() => {
       if (!signal.aborted) setPhase("failed");
@@ -89,8 +119,8 @@ export function usePitch(id: string, blob?: Blob) {
       controller.abort();
       worker?.terminate();
     };
-  }, [id, notes, attempt]);
-  const chart = useMemo(() => notes && graph(notes), [notes]);
+  }, [id, attempt]);
+  const chart = useMemo(() => notes && graph(notes, flags), [notes, flags]);
   const message = notes
     ? "뚜렷한 음을 찾지 못했어요"
     : {
@@ -103,7 +133,14 @@ export function usePitch(id: string, blob?: Blob) {
     if (next && (!attempt || phase === "failed")) retry((n) => n + 1);
     show(next);
   }
-  return { visible, show: select, chart, message, notes, unsaved };
+  const summary = flags
+    ? chart?.percent != null
+      ? "음색 안정 구간 " + chart.percent + "%"
+      : "음색을 비교할 구간이 짧아요"
+    : phase === "failed"
+      ? "음색을 불러오지 못했어요. 음정을 다시 눌러 주세요."
+      : "음색 분석 중…";
+  return { summary, visible, show: select, chart, message, notes, unsaved };
 }
 
 export function PitchView({
@@ -137,15 +174,21 @@ export function PitchView({
             : "시간별 음높이"
         }
       >
-        <path
-          d={chart.path}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          vectorEffect="non-scaling-stroke"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
+        {chart.paths.map(
+          (path, i) =>
+            path && (
+              <path
+                key={i}
+                d={path}
+                fill="none"
+                stroke={["var(--muted)", "var(--green)", "var(--hot)"][i]}
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            ),
+        )}
       </svg>
     </>
   );

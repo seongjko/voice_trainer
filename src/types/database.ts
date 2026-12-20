@@ -336,6 +336,30 @@ export type Database = {
           },
         ]
       }
+      recording_timbre: {
+        Row: {
+          flags: number[]
+          recording: string
+        }
+        ComputedFields: never
+        Insert: {
+          flags: number[]
+          recording: string
+        }
+        Update: {
+          flags?: number[]
+          recording?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recording_timbre_recording_fkey"
+            columns: ["recording"]
+            isOneToOne: true
+            referencedRelation: "recording_pitch"
+            referencedColumns: ["recording"]
+          },
+        ]
+      }
       requests: {
         Row: {
           pupil: string
