@@ -57,4 +57,36 @@ function scale(change) {
 }
 assert.deepEqual(scale(false), []);
 assert.deepEqual(scale(true), [75]);
-console.log("timbre change points ok");
+
+// Four repeated sounds with matching attacks and changing vowel tails.
+function repetitions({ pause = 3, change = false, dip = false } = {}) {
+  const width = 12 + pause;
+  let phase = 0;
+  const samples = Float32Array.from({ length: 4 * width * 480 }, (_, i) => {
+    const frame = Math.floor(i / 480);
+    const part = frame % width;
+    const n = Math.floor(frame / width);
+    if (part >= 12) return 0;
+    const hz = dip ? 261.63 : [261.63, 293.66, 329.63, 349.23][n];
+    phase += (2 * Math.PI * hz) / 12000;
+    const tail = part >= 9;
+    const harmonic = tail
+      ? 1.4
+      : part < 2
+        ? 0.85
+        : change && n >= 2
+          ? 1.1
+          : 0.1;
+    const gain = dip && part === 0 ? 0.018 : 0.22;
+    return gain * (Math.sin(phase) + harmonic * Math.sin(2 * phase));
+  });
+  return points(trackTimbre(samples, 12000, trackPitch(samples, 12000)));
+}
+assert.deepEqual(repetitions(), []);
+assert.deepEqual(repetitions({ change: true }), [30]);
+assert.deepEqual(repetitions({ pause: 0 }), []);
+assert.deepEqual(repetitions({ pause: 0, change: true }), [24]);
+assert.deepEqual(repetitions({ pause: 0, dip: true }), []);
+assert.deepEqual(repetitions({ pause: 0, dip: true, change: true }), [25]);
+assert.deepEqual(repetitions({ pause: 18, change: true }), []);
+console.log("timbre change points and repeated sounds ok");

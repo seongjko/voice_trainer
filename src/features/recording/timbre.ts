@@ -12,6 +12,7 @@ export function trackTimbre(
     (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (length - 1)),
   );
   const hop = samples.length / notes.length;
+  const levels = new Float64Array(notes.length);
   const profiles = new Array<number[] | undefined>(notes.length);
   for (const [index, note] of notes.entries()) {
     if (note === null) {
@@ -42,6 +43,7 @@ export function trackTimbre(
     if (norm < length * 0.0005) {
       continue;
     }
+    levels[index] = norm;
     profiles[index] = magnitudes.map((x) => x / norm);
     flags[index] = 1;
   }
@@ -78,6 +80,20 @@ export function trackTimbre(
     const similarity = left.reduce((sum, x, j) => sum + x * right[j], 0);
     return similarity < 0.94 ? 1 - similarity : 0;
   });
+  const repetitions = findRepetitions(notes, levels, hop / rate);
+  for (const group of repetitions) {
+    let previous: Unit | undefined;
+    for (const unit of group) {
+      strength.fill(0, unit.start, unit.end);
+      if (
+        previous &&
+        ((unit.start - previous.end) * hop) / rate <= 0.5 &&
+        differentCenters(profiles, previous, unit)
+      )
+        strength[unit.start] = 1;
+      previous = unit;
+    }
+  }
   let last = -1;
   for (const [i, value] of strength.entries()) {
     if (!value) continue;
@@ -89,4 +105,75 @@ export function trackTimbre(
     last = i;
   }
   return flags;
+}
+
+type Unit = { start: number; end: number };
+
+// Split on a break, a dip between attacks, or a step between held pitches.
+function findRepetitions(
+  notes: (number | null)[],
+  levels: Float64Array,
+  seconds: number,
+) {
+  const groups: Unit[][] = [];
+  if (seconds > 0.1) return groups;
+  let group: Unit[] = [];
+  let start = -1;
+  function finish(end: number) {
+    if (start < 0) return;
+    const length = end - start;
+    const last = group.at(-1);
+    const ratio = last ? length / (last.end - last.start) : 1;
+    if (
+      length < 4 ||
+      length * seconds > 1.6 ||
+      ratio < 0.5 ||
+      ratio > 2 ||
+      (last && (start - last.end) * seconds > 1)
+    ) {
+      group = [];
+    }
+    if (length >= 4 && length * seconds <= 1.6) {
+      group.push({ start, end });
+      if (group.length === 3) groups.push(group);
+    }
+    start = -1;
+  }
+  for (let i = 0; i < levels.length; i++) {
+    if (!levels[i]) {
+      finish(i);
+      continue;
+    }
+    if (start >= 0 && i - start >= 4 && levels[i + 1]) {
+      const dip = levels[i] < 0.35 * Math.min(levels[i - 1], levels[i + 1]);
+      const step =
+        Math.abs(notes[i]! - notes[i - 1]!) >= 0.75 &&
+        Math.abs(notes[i]! - notes[i + 1]!) < 0.45 &&
+        Math.abs(notes[i - 1]! - notes[i - 2]!) < 0.45;
+      if (dip || step) finish(i);
+    }
+    if (start < 0) start = i;
+  }
+  finish(levels.length);
+  return groups;
+}
+
+// Compare matching positions in the middle half, ignoring onset and release.
+function differentCenters(
+  profiles: (number[] | undefined)[],
+  left: Unit,
+  right: Unit,
+) {
+  function at(unit: Unit, position: number) {
+    return profiles[
+      unit.start + Math.floor(position * (unit.end - unit.start))
+    ]!;
+  }
+  let changes = 0;
+  for (const position of [0.3, 0.4, 0.5, 0.6, 0.7]) {
+    const a = at(left, position),
+      b = at(right, position);
+    if (a.reduce((sum, x, j) => sum + x * b[j], 0) < 0.94) changes++;
+  }
+  return changes >= 3;
 }
