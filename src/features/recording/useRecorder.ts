@@ -12,6 +12,7 @@ export function useRecorder({ prepare, tick, warn, onFile }: RecorderOptions) {
   const [state, record] = useState<"" | "loading" | "recording" | "paused">("");
   const [level, meter] = useState(0);
   const mic = useRef<MediaRecorder | null>(null);
+  const singleBlob = useRef(false);
   const stop = useRef(() => {});
   useEffect(() => () => stop.current(), []);
   async function start() {
@@ -49,7 +50,14 @@ export function useRecorder({ prepare, tick, warn, onFile }: RecorderOptions) {
         "audio/webm;codecs=opus",
         "audio/ogg;codecs=opus",
       ].find((x) => MediaRecorder.isTypeSupported(x));
-      const r = new MediaRecorder(stream, mimeType ? { mimeType } : {});
+      // Some embedded browsers return only empty blobs with a timeslice.
+      const retry = singleBlob.current;
+      const r = new MediaRecorder(
+        stream,
+        retry ? { audioBitsPerSecond: 128000 } : mimeType ? { mimeType } : {},
+      );
+      const maxMillis =
+        (STOP_RECORDING_BYTES * 8000) / (r.audioBitsPerSecond || 128000);
       mic.current = r;
       const chunks: Blob[] = [],
         an = ctx.createAnalyser(),
@@ -63,6 +71,7 @@ export function useRecorder({ prepare, tick, warn, onFile }: RecorderOptions) {
         if (r.state === "recording") {
           elapsed += now - last;
           tick(elapsed / 1000);
+          if (retry && elapsed >= maxMillis) r.stop();
           an.getByteTimeDomainData(data);
           meter(
             Math.min(
@@ -87,6 +96,7 @@ export function useRecorder({ prepare, tick, warn, onFile }: RecorderOptions) {
       r.onerror = fail;
       stream.getAudioTracks()[0].onended = fail;
       r.ondataavailable = (e) => {
+        if (!e.data.size) return;
         chunks.push(e.data);
         size += e.data.size;
         if (size > STOP_RECORDING_BYTES && r.state !== "inactive") r.stop();
@@ -94,7 +104,14 @@ export function useRecorder({ prepare, tick, warn, onFile }: RecorderOptions) {
       r.onstop = () => {
         stop.current();
         record("");
-        const type = chunks[0]?.type || r.mimeType;
+        singleBlob.current = !size;
+        if (!size) {
+          warn(
+            "녹음된 소리가 파일에 담기지 않았어요. 다시 녹음해 주세요. 반복되면 Safari나 Chrome에서 열어 주세요.",
+          );
+          return;
+        }
+        const type = chunks[0].type || r.mimeType || mimeType || "";
         void onFile(
           new File(
             chunks,
@@ -110,7 +127,8 @@ export function useRecorder({ prepare, tick, warn, onFile }: RecorderOptions) {
           ),
         );
       };
-      r.start(1000);
+      if (retry) r.start();
+      else r.start(1000);
       tick(0);
       record("recording");
     } catch {

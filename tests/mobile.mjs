@@ -340,6 +340,44 @@ try {
   await page.waitForTimeout(1400);
   await click("종료");
   await page.locator("dialog audio").waitFor();
+  await click("취소");
+  // Simulate a recorder that emits no bytes when asked for periodic chunks.
+  await page.evaluate(() => {
+    const start = MediaRecorder.prototype.start;
+    MediaRecorder.prototype.start = function (slice) {
+      if (slice) this.ondataavailable = () => {};
+      return slice ? start.call(this, slice) : start.call(this);
+    };
+  });
+  await click("녹음");
+  await click("종료");
+  await page.getByText(/파일에 담기지 않았어요/).waitFor();
+  assert.equal(await page.getByText("다시 시도").count(), 0);
+  await click("녹음 시작");
+  await page.getByText("일시정지").waitFor();
+  await page.waitForTimeout(1300);
+  await click("종료");
+  await page.locator("dialog audio").waitFor();
+  assert(await page.getByRole("button", { name: "저장하기" }).isEnabled());
+  const input = page.locator("dialog input[type=file]");
+  await input.setInputFiles({
+    name: "empty.wav",
+    mimeType: "audio/wav",
+    buffer: Buffer.alloc(0),
+  });
+  await page.getByText(/빈 파일이에요/).waitFor();
+  await input.setInputFiles({
+    name: "test.xyz",
+    mimeType: "audio/wav",
+    buffer: Buffer.from("test"),
+  });
+  await page.getByText(/지원하지 않는 형식/).waitFor();
+  await input.setInputFiles({
+    name: "test.wav",
+    mimeType: "audio/wav",
+    buffer: wav,
+  });
+  await page.locator("dialog audio").waitFor();
   console.log("mobile studio ok");
 } finally {
   await browser.close();

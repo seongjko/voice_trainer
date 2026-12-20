@@ -59,10 +59,20 @@ export default function Editor({
     const attempt = ++revision.current;
     warn("");
     choose(undefined);
-    const ext = f.name.split(".").pop()!.toLowerCase();
-    if (!Object.hasOwn(types, ext) || !f.size || f.size > MAX_BYTES)
+    if (!f.size)
+      return warn("빈 파일이에요. 원본 파일을 확인한 뒤 다시 선택해 주세요.");
+    if (f.size > MAX_BYTES)
       return warn(
-        `${MAX_FILE_MIB}MB 이하 MP3, WAV, M4A, MP4, OGG, WebM 파일을 선택하세요.`,
+        recorded
+          ? "녹음이 " + MAX_FILE_MIB + "MB를 넘었어요. 더 짧게 녹음해 주세요."
+          : "파일이 " +
+              MAX_FILE_MIB +
+              "MB를 넘었어요. 더 작은 파일을 선택해 주세요.",
+      );
+    const ext = f.name.split(".").pop()!.toLowerCase();
+    if (!Object.hasOwn(types, ext))
+      return warn(
+        "지원하지 않는 형식이에요. MP3, WAV, M4A, MP4, OGG, WebM 파일을 선택해 주세요.",
       );
     try {
       const normalized = new File([f], f.name, { type: types[ext] });
@@ -74,7 +84,11 @@ export default function Editor({
       if (!reply) name(f.name.replace(/\.[^.]+$/, "").slice(0, 120));
     } catch {
       if (attempt === revision.current)
-        warn("이 기기에서 재생할 수 없는 파일입니다. 다른 형식을 선택하세요.");
+        warn(
+          recorded
+            ? "녹음을 재생할 수 없어요. Safari나 Chrome에서 다시 녹음해 주세요."
+            : "이 기기에서 재생할 수 없는 파일입니다. 다른 형식을 선택하세요.",
+        );
     }
   }
   useEffect(() => {
@@ -224,25 +238,27 @@ export default function Editor({
             onChange={(e) => note(e.target.value)}
           />
           {busy && <progress max={100} value={progress} />}
-          <button
-            className="primary full"
-            disabled={
-              busy || !(reply ? body.trim() || file : file && title.trim())
-            }
-            onClick={send}
-          >
-            {busy
-              ? progress + "%"
-              : error
-                ? "다시 시도"
-                : personal
-                  ? "저장하기"
-                  : question
-                    ? "질문 보내기"
-                    : reply
-                      ? "피드백 보내기"
-                      : "공유하기"}
-          </button>
+          {(!error || file || (reply && body.trim())) && (
+            <button
+              className="primary full"
+              disabled={
+                busy || !(reply ? body.trim() || file : file && title.trim())
+              }
+              onClick={send}
+            >
+              {busy
+                ? progress + "%"
+                : error && file
+                  ? "다시 시도"
+                  : personal
+                    ? "저장하기"
+                    : question
+                      ? "질문 보내기"
+                      : reply
+                        ? "피드백 보내기"
+                        : "공유하기"}
+            </button>
+          )}
         </>
       )}
       {error && <p role="alert">{error}</p>}
