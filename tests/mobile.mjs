@@ -30,7 +30,8 @@ try {
   const lookupGate = new Promise((resolve) => {
     resumePitch = resolve;
   });
-  let lookups = 0;
+  let lookups = 0,
+    testAnalysis = false;
   let fullDownloads = 0,
     saves = 0;
   await page.route("**/rest/v1/**", async (route) => {
@@ -46,6 +47,8 @@ try {
         saves++;
         return route.fulfill({ status: 201 });
       }
+      if (!testAnalysis || !route.request().url().includes("recording=eq.0"))
+        return route.fulfill({ json: [{ cents: [6000, 6250, 6300, 6100] }] });
       lookups++;
       if (pitchRows.size) await lookupGate;
       const id = new URL(route.request().url()).searchParams
@@ -98,7 +101,10 @@ try {
     page.getByRole("button", { name, exact: true }).click();
   await click("로그인");
   await page.locator(".item").first().waitFor();
-  assert.deepEqual(calls, ["board_page"]);
+  assert.deepEqual(
+    calls.filter((x) => x !== "recording_pitch"),
+    ["board_page"],
+  );
   assert.equal(await page.locator(".mode-switch").count(), 0);
   for (const width of [1440, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 820 });
@@ -238,16 +244,14 @@ try {
     (r) =>
       r.url().includes("/recording_pitch") && r.request().method() === "POST",
   );
-  await first.getByText("음정", { exact: true }).click();
+  testAnalysis = true;
+  await page.reload();
   await first.locator(".pitch-plot").waitFor();
   await saved;
   assert.equal(fullDownloads, 1);
   await page.reload();
-  await first.getByText("음정", { exact: true }).click();
   await first.getByText("음정 그래프 불러오는 중…").waitFor();
   assert.equal(await first.getByText("음정 분석 중…").count(), 0);
-  await first.getByText("파형", { exact: true }).click();
-  await first.getByText("음정", { exact: true }).click();
   resumePitch();
   await first.locator(".pitch-plot").waitFor();
   assert.equal(fullDownloads, 1);
@@ -257,6 +261,14 @@ try {
   assert(labels.includes("도") && labels.includes("도♯"));
   assert.doesNotMatch(await first.innerText(), /최저|최고/);
   await first.locator(".pitch-plot").waitFor();
+  assert.equal(await page.getByText("파형", { exact: true }).count(), 0);
+  await first.getByText("개인 메모 표시").click();
+  await first.getByText("나만 보기", { exact: true }).last().waitFor();
+  await first.locator(".mark-surface").click();
+  assert(
+    Math.abs(Number(await first.getByLabel("시작(초)").inputValue()) - 250) < 4,
+  );
+  await first.getByText("취소").click();
   const line = first.locator(".pitch-playhead");
   await first.getByLabel("재생 위치").fill("250");
   assert.equal(await line.evaluate((el) => el.style.left), "50%");
@@ -271,7 +283,6 @@ try {
     ),
   );
   await page.screenshot({ path: "/tmp/pitch320.png" });
-  await first.getByText("파형", { exact: true }).click();
   await page.locator(".post-title").first().click();
   const detail = page.locator("#detail");
   await detail.getByLabel("개인 메모 작성").waitFor();
@@ -282,7 +293,6 @@ try {
     () => document.querySelector(".deck audio").currentTime > 8,
   );
   assert.equal(ranges[0], 0);
-  await first.getByText("음정", { exact: true }).click();
   await page.waitForFunction(
     () =>
       parseFloat(document.querySelector(".pitch-playhead").style.left) > 1.6,
@@ -298,8 +308,15 @@ try {
     () =>
       parseFloat(document.querySelector(".pitch-playhead").style.left) >= 84,
   );
-  await first.getByText("파형", { exact: true }).click();
-  await page.locator(".peaks").first().waitFor();
+  await first.getByText("개인 메모 표시").click();
+  await first.getByLabel("시작(초)").fill("420");
+  await first.getByLabel("끝(초)").fill("420.5");
+  await first.getByLabel("선택한 부분 듣기").click();
+  await page.waitForFunction(() => {
+    const audio = document.querySelector(".deck audio");
+    return audio.paused && Math.abs(audio.currentTime - 420.5) < 0.05;
+  });
+  await first.locator(".mark-detail").getByText("취소").click();
   await detail.screenshot({ path: "/tmp/detail390.png" });
   const dl = page.waitForEvent("download");
   await page.getByLabel("녹음 메뉴").first().click();

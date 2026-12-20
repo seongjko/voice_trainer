@@ -62,6 +62,39 @@ try {
       }
       return r.fulfill({ status: 204 });
     }
+    if (key === "recording_pitch")
+      return r.fulfill({
+        json: [{ cents: [6000, 6200, 6300, 6600, 6500, 6200, 6000] }],
+      });
+    if (key === "mark_pitch") {
+      const {
+        channel,
+        recording,
+        memo,
+        start_at,
+        end_at,
+        verdict,
+        labels,
+        target,
+      } = req.postDataJSON();
+      assert.equal(channel, pair.id);
+      const id = active.teacher ? "review" : "ask";
+      data.posts.unshift({
+        id,
+        author: active.id,
+        room: channel,
+        parent: recording,
+        kind: active.teacher ? "feedback" : "question",
+        body: memo,
+        start_ms: start_at,
+        end_ms: end_at,
+        rating: verdict || null,
+        tags: labels,
+        responds_to: target,
+        created: new Date().toISOString(),
+      });
+      return r.fulfill({ json: id });
+    }
     if (key === "compose") {
       const { memo, reply, channel } = req.postDataJSON();
       const post = {
@@ -174,6 +207,41 @@ try {
   await detail.locator(".question .read").waitFor();
   assert.equal(await detail.getByLabel("피드백 작성").count(), 0);
   await detail.screenshot({ path: "/tmp/student-answer.png" });
+  await click("질문 표시");
+  const surface = page.locator(".mark-surface");
+  await surface.scrollIntoViewIfNeeded();
+  const rect = await surface.boundingBox();
+  await page.mouse.move(rect.x + rect.width * 0.6, rect.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width * 0.3, rect.y + 30);
+  await page.mouse.up();
+  assert(Number(await page.getByLabel("시작(초)").inputValue()) < 10);
+  assert(Number(await page.getByLabel("끝(초)").inputValue()) > 17);
+  await page.getByLabel("음정 질문").fill("여기서 조이나요?");
+  await click("질문 저장");
+  await page.locator(".mark-pin").waitFor();
+  await click("선생님 모드로 전환");
+  await page.locator(".mark-pin").click();
+  await click("이 질문에 답하기");
+  await click("잘했어요");
+  await click("공명");
+  await page.getByLabel("음정 피드백").fill("이 느낌을 기억해요");
+  await page
+    .locator("form.mark-detail")
+    .screenshot({ path: "/tmp/mark-editor.png" });
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await click("피드백 저장");
+  await page.locator(".mark-body.good").waitFor();
+  assert.equal(data.posts[0].responds_to, "ask");
+  await click("학생 모드로 전환");
+  await click("어드민 선생님");
+  await page.locator(".mark-pin").click();
+  assert.match(await page.locator(".mark-body.good").innerText(), /공명/);
+  await page.locator(".recording").screenshot({ path: "/tmp/mark-result.png" });
   console.log("Admin self-connection UI passed");
 } finally {
   await browser.close();

@@ -58,6 +58,30 @@ function room(value: unknown): Room {
     pending: number(r.pending),
   };
 }
+function parseMark(p: Record<string, unknown>): Post["mark"] {
+  if (p.start_ms == null) return;
+  const start = number(p.start_ms),
+    end = number(p.end_ms);
+  const rating = nullable(p.rating);
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    end < start ||
+    (rating !== null &&
+      rating !== "correct" &&
+      rating !== "good" &&
+      rating !== "tip")
+  )
+    return invalid();
+  return {
+    start,
+    end,
+    rating,
+    tags: list(p.tags ?? [], text),
+    target: nullable(p.responds_to),
+  };
+}
 function post(value: unknown): Post {
   const p = row(value);
   const kind = Constants.public.Enums.post_kind.find((k) => k === p.kind);
@@ -79,7 +103,7 @@ function post(value: unknown): Post {
     boards: list(p.boards ?? [], text),
     posted: date(p.posted ?? p.created),
     starred: bool(p.starred ?? false),
-    peaks: list(p.peaks ?? [], number).map((n) => n / 100),
+    mark: parseMark(p),
   };
 }
 export function parseStudioPage(value: unknown): StudioPage {

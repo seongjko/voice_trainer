@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { StudioModel } from "../studio/useStudio";
 import type { Post } from "../../types/studio";
-import { DAY_MS } from "../../config";
+import { DAY_MS, MARK_RATINGS } from "../../config";
 import { Remote } from "./Player";
 import Editor from "./Editor";
 import { Dialog } from "./Dialog";
@@ -63,6 +63,14 @@ function Reply({ model: m, post: p }: Props) {
         <time>{practiceDate.format(new Date(p.created))}</time>
         <PostMenu post={p} model={m} />
       </div>
+      {p.mark && (
+        <small>
+          {p.mark.start / 1000}초
+          {p.mark.end > p.mark.start && " – " + p.mark.end / 1000 + "초"}
+          {p.mark.rating && " · " + MARK_RATINGS[p.mark.rating]}{" "}
+          {p.mark.tags.join(" · ")}
+        </small>
+      )}
       {p.body && <p>{p.body}</p>}
       {p.path && <Remote post={p} onListen={() => m.acknowledge([p])} />}
       <div className="receipt">
@@ -317,6 +325,7 @@ export function RecordingCard({ model: m, post: p }: Props) {
       {(p.path || preview) && (
         <Remote
           post={p}
+          model={m}
           disabled={preview}
           onListen={() => m.acknowledge([p])}
         />

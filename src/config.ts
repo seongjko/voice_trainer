@@ -12,5 +12,19 @@ export const UPLOAD_TIMEOUT_MS = 300_000;
 // Run authorization and storage reads next to the Supabase project.
 export const AUDIO_REGION = import.meta.env.VITE_SUPABASE_REGION || "eu-west-1";
 export const AUDIO_BUCKET = "vocals";
-export const WAVE_BARS = 100;
 export const WAVE_SAMPLE_RATE = 12_000;
+export const MARK_RATINGS = {
+  correct: "교정 필요",
+  good: "잘했어요",
+  tip: "참고",
+} as const;
+export const MARK_TAGS = [
+  "목 조임",
+  "호흡 누출",
+  "접촉 불안정",
+  "음정",
+  "공명",
+  "발음",
+  "힘 과다",
+  "기타",
+];

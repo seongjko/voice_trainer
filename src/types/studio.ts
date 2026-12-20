@@ -23,7 +23,13 @@ export type Post = Pick<
   readers: string[];
   boards: string[];
   starred: boolean;
-  peaks: number[];
+  mark?: {
+    start: number;
+    end: number;
+    rating: keyof typeof import("../config").MARK_RATINGS | null;
+    tags: string[];
+    target: string | null;
+  };
   posted: string;
 };
 export type StudioPage = {

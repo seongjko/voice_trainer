@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Pause, Play, Square, Upload } from "lucide-react";
 import { Player, clock } from "./Player";
 import { analyze } from "./analysis";
-import { db, message } from "../../api";
+import { act, message } from "../../api";
 import { upload, composePost } from "../../services/audio";
 import { useRecorder } from "./useRecorder";
 import { MAX_BYTES, MAX_FILE_MIB } from "../../config";
@@ -117,12 +117,7 @@ export default function Editor({
       if (file) {
         await upload(file, post.path!, ctl.signal, show);
         ctl.signal.throwIfAborted();
-        const { peaks } = await analyze(file);
-        const { error } = await db.rpc("publish_audio", {
-          item: post.id,
-          waveform: peaks.map((v) => Math.min(100, Math.round(v * 100))),
-        });
-        if (error) throw error;
+        await act(post.id, "publish");
       }
       done(reply || post.id);
     } catch (e) {

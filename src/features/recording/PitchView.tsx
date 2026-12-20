@@ -26,25 +26,82 @@ function graph(notes: Notes) {
     path +=
       (notes[i - 1] == null ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1);
   });
-  return { path, lines, showOctaves: intervals * step >= 12 };
+  function heightAt(fraction: number) {
+    // The plot joins the centres of adjacent voiced frames.
+    const x = Math.max(
+      0,
+      Math.min(notes.length - 1, fraction * notes.length - 0.5),
+    );
+    const a = notes[Math.floor(x)],
+      b = notes[Math.ceil(x)];
+    if (a == null || b == null) {
+      const nearest = notes[Math.round(x)];
+      return nearest == null ? 50 : yAt(nearest);
+    }
+    return yAt(a + (b - a) * (x - Math.floor(x)));
+  }
+  return { path, lines, heightAt, showOctaves: intervals * step >= 12 };
 }
 
-export function usePitch(id: string, blob?: Blob) {
+// Only one recording is decoded at a time, even on long lists.
+let queue = Promise.resolve();
+function compute(file: Blob, signal: AbortSignal) {
+  return file.arrayBuffer().then(async (bytes) => {
+    signal.throwIfAborted();
+    const buffer = await new OfflineAudioContext(
+      1,
+      1,
+      WAVE_SAMPLE_RATE,
+    ).decodeAudioData(bytes);
+    signal.throwIfAborted();
+    return new Promise<Notes>((resolve, reject) => {
+      const worker = new Worker(new URL("./pitch.worker.ts", import.meta.url), {
+        type: "module",
+      });
+      function abort() {
+        worker.terminate();
+        reject(signal.reason);
+      }
+      signal.addEventListener("abort", abort, { once: true });
+      function finish() {
+        signal.removeEventListener("abort", abort);
+        worker.terminate();
+      }
+      worker.onmessage = ({ data }: MessageEvent<Notes>) => {
+        finish();
+        resolve(data);
+      };
+      worker.onerror = () => {
+        finish();
+        reject(Error("분석 오류"));
+      };
+      const samples = buffer.getChannelData(0);
+      worker.postMessage({ samples, rate: buffer.sampleRate }, [
+        samples.buffer,
+      ]);
+    });
+  });
+}
+export function usePitch(id: string, disabled: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
   const [visible, show] = useState(false);
   const [notes, setNotes] = useState<Notes>();
-  const [attempt, retry] = useState(0);
-  const [phase, setPhase] = useState<
-    "lookup" | "download" | "analysis" | "failed"
-  >("lookup");
-  const existing = useRef(blob);
-  existing.current = blob;
+
+  const [failed, fail] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
+  const [pending, setPending] = useState(false);
   useEffect(() => {
-    if (!attempt || notes) return;
+    if (disabled || !ref.current) return;
+    const observer = new IntersectionObserver(([entry]) =>
+      show(entry.isIntersecting),
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [disabled]);
+  useEffect(() => {
+    if (!visible || disabled || notes || failed) return;
     const controller = new AbortController();
     const { signal } = controller;
-    let worker: Worker | undefined;
-    setPhase("lookup");
     async function analyze() {
       const cached = await loadPitch(id, signal);
       signal.throwIfAborted();
@@ -52,58 +109,47 @@ export function usePitch(id: string, blob?: Blob) {
         setNotes(cached);
         return;
       }
-      setPhase("download");
-      const file = existing.current ?? (await download(id, signal));
-      signal.throwIfAborted();
-      setPhase("analysis");
-      const bytes = await file.arrayBuffer();
-      signal.throwIfAborted();
-      const buffer = await new OfflineAudioContext(
-        1,
-        1,
-        WAVE_SAMPLE_RATE,
-      ).decodeAudioData(bytes);
-      signal.throwIfAborted();
-      worker = new Worker(new URL("./pitch.worker.ts", import.meta.url), {
-        type: "module",
-      });
-      worker.onmessage = ({ data }: MessageEvent<Notes>) => {
-        if (signal.aborted) return;
-        void savePitch(id, data).catch(() => setUnsaved(true));
+      setPending(true);
+      const task = queue.then(async () => {
+        signal.throwIfAborted();
+        const file = await download(id, signal);
+        const data = await compute(file, signal);
+        signal.throwIfAborted();
         setNotes(data);
-        worker?.terminate();
-      };
-      worker.onerror = () => {
-        setPhase("failed");
-        worker?.terminate();
-      };
-      const samples = buffer.getChannelData(0);
-      worker.postMessage({ samples, rate: buffer.sampleRate }, [
-        samples.buffer,
-      ]);
+        try {
+          await savePitch(id, data);
+        } catch {
+          setUnsaved(true);
+        }
+      });
+      queue = task.catch(() => {});
+      await task;
     }
     void analyze().catch(() => {
-      if (!signal.aborted) setPhase("failed");
+      if (!signal.aborted) fail(true);
     });
-    return () => {
-      controller.abort();
-      worker?.terminate();
-    };
-  }, [id, notes, attempt]);
+    return () => controller.abort();
+  }, [id, visible, disabled, notes, failed]);
   const chart = useMemo(() => notes && graph(notes), [notes]);
   const message = notes
     ? "뚜렷한 음을 찾지 못했어요"
-    : {
-        lookup: "음정 그래프 불러오는 중…",
-        download: "첫 분석에 필요한 녹음을 받는 중…",
-        analysis: "음정 분석 중…",
-        failed: "음정을 불러오지 못했어요. 음정을 다시 눌러 주세요.",
-      }[phase];
-  function select(next: boolean) {
-    if (next && (!attempt || phase === "failed")) retry((n) => n + 1);
-    show(next);
-  }
-  return { visible, show: select, chart, message, notes, unsaved };
+    : failed
+      ? "음정을 불러오지 못했어요."
+      : pending
+        ? "음정 분석 중…"
+        : "음정 그래프 불러오는 중…";
+  return {
+    ref,
+    chart,
+    message,
+    notes,
+    unsaved,
+    failed,
+    retry() {
+      fail(false);
+      setPending(false);
+    },
+  };
 }
 
 export function PitchView({

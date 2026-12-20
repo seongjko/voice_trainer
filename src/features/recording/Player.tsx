@@ -3,32 +3,14 @@ import { LoaderCircle, Download, Pause, Play } from "lucide-react";
 import { download, streamRecording } from "../../services/audio";
 import type { Post } from "../../types/studio";
 import { PitchView, usePitch } from "./PitchView";
-import { analyze } from "./analysis";
+import type { StudioModel } from "../studio/useStudio";
+import { PitchMarks } from "./PitchMarks";
 export const clock = (s: number) =>
   [Math.floor(s / 60), Math.floor(s % 60)]
     .map((x) => String(x).padStart(2, "0"))
     .join(":");
-function useWave(blob?: Blob) {
-  const [wave, draw] = useState<number[]>([]);
-  useEffect(() => {
-    let current = true;
-    draw([]);
-    if (blob)
-      void analyze(blob)
-        .then(({ peaks }) => {
-          if (current) draw(peaks);
-        })
-        .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [blob]);
-  return wave;
-}
 export function Player({ blob, name }: { blob: Blob; name: string }) {
   const [url, set] = useState("");
-  const wave = useWave(blob),
-    ref = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const u = URL.createObjectURL(blob);
     set(u);
@@ -36,23 +18,8 @@ export function Player({ blob, name }: { blob: Blob; name: string }) {
   }, [blob]);
   return (
     <>
-      {!!wave.length && (
-        <div
-          className="wave"
-          onClick={(e) => {
-            const a = ref.current!,
-              r = e.currentTarget.getBoundingClientRect();
-            if (isFinite(a.duration))
-              a.currentTime = (a.duration * (e.clientX - r.left)) / r.width;
-          }}
-        >
-          {wave.map((x, i) => (
-            <i key={i} style={{ height: Math.max(4, x * 100) + "%" }} />
-          ))}
-        </div>
-      )}
       <div className="row">
-        <audio ref={ref} controls src={url} />
+        <audio controls src={url} />
         <a aria-label="다운로드" download={name} href={url}>
           <Download />
         </a>
@@ -72,10 +39,12 @@ export async function saveAudio(post: Post) {
 }
 export function Remote({
   post,
+  model,
   onListen,
   disabled = false,
 }: {
   post: Post;
+  model?: StudioModel;
   onListen: () => void;
   disabled?: boolean;
 }) {
@@ -83,20 +52,24 @@ export function Remote({
   const [busy, wait] = useState(false),
     [playing, play] = useState(false),
     [position, seek] = useState(0);
-  const [error, warn] = useState(""),
-    [legacy, analyzeLegacy] = useState<Blob>();
-  const pitch = usePitch(post.id, legacy);
-  const oldWave = useWave(legacy);
-  const wave = post.peaks.length ? post.peaks : oldWave;
+  const [error, warn] = useState("");
+  const pitch = usePitch(post.id, disabled);
+  const [plot, setPlot] = useState<HTMLDivElement | null>(null);
+  const stopAt = useRef<number | undefined>(undefined);
   const duration = post.seconds || 0;
   const playhead = useRef<HTMLDivElement>(null);
-  const showPlayhead = pitch.visible && !!pitch.chart && duration > 0;
+  const showPlayhead = duration > 0;
   useEffect(() => {
     const line = playhead.current,
       el = audio.current;
     if (!showPlayhead || !playing || !line || !el) return;
     let frame: number;
     const move = () => {
+      if (stopAt.current !== undefined && el.currentTime >= stopAt.current) {
+        el.pause();
+        el.currentTime = stopAt.current;
+        stopAt.current = undefined;
+      }
       line.style.left = Math.min(100, (100 * el.currentTime) / duration) + "%";
       frame = requestAnimationFrame(move);
     };
@@ -123,10 +96,19 @@ export function Remote({
     seek(0);
     warn("음성을 불러올 수 없어요. 연결과 재생 권한을 확인하세요.");
   }
-  async function toggle() {
+  function jump(seconds: number) {
+    stopAt.current = undefined;
+    const el = audio.current;
+    if (el) {
+      el.pause();
+      if (el.src) el.currentTime = seconds;
+    }
+    seek(seconds);
+  }
+  async function toggle(start?: number) {
     const el = audio.current;
     if (!el || busy || disabled) return;
-    if (!el.paused) {
+    if (!el.paused && start === undefined) {
       el.pause();
       return;
     }
@@ -134,22 +116,19 @@ export function Remote({
     wait(true);
     try {
       if (!el.src) {
-        const stream = streamRecording(
-          post.id,
-          post.peaks.length ? undefined : analyzeLegacy,
-        );
+        const stream = streamRecording(post.id);
         if (stream) {
           dispose.current = stream.dispose;
           el.src = stream.url;
         } else {
           const file = await download(post.id);
           if (audio.current !== el) return;
-          if (!post.peaks.length) analyzeLegacy(file);
+
           const url = URL.createObjectURL(file);
           dispose.current = () => URL.revokeObjectURL(url);
           el.src = url;
         }
-        if (position > 0) el.currentTime = position;
+        if ((start ?? position) > 0) el.currentTime = start ?? position;
       }
       if (document.querySelector("dialog[open]")) return;
       await el.play();
@@ -172,23 +151,7 @@ export function Remote({
   }
   return (
     <>
-      <div className="view-picker" role="group" aria-label="녹음 보기">
-        <button
-          disabled={disabled}
-          aria-pressed={!pitch.visible}
-          onClick={() => pitch.show(false)}
-        >
-          파형
-        </button>
-        <button
-          disabled={disabled}
-          aria-pressed={pitch.visible}
-          onClick={() => pitch.show(true)}
-        >
-          음정
-        </button>
-      </div>
-      <div className={pitch.visible ? "deck pitch" : "deck"}>
+      <div className="deck pitch" ref={pitch.ref}>
         <audio
           ref={audio}
           onError={(event) => playbackError(event.currentTarget)}
@@ -199,13 +162,19 @@ export function Remote({
           }}
           onPause={() => play(false)}
           onTimeUpdate={(e) => seek(e.currentTarget.currentTime)}
-          onEnded={() => seek(0)}
+          onEnded={() => {
+            stopAt.current = undefined;
+            seek(0);
+          }}
         />
         <button
           className="listen"
           aria-label={playing ? "일시정지" : "재생"}
           disabled={busy || disabled}
-          onClick={toggle}
+          onClick={() => {
+            stopAt.current = undefined;
+            void toggle();
+          }}
         >
           {busy ? (
             <LoaderCircle className="spin" />
@@ -217,36 +186,15 @@ export function Remote({
         </button>
         <div
           className="timeline"
+          ref={setPlot}
           style={
-            pitch.visible && pitch.chart
-              ? { height: pitch.chart.lines.length * 22 }
-              : undefined
+            pitch.chart ? { height: pitch.chart.lines.length * 22 } : undefined
           }
         >
-          {pitch.visible ? (
-            <PitchView
-              pitch={pitch}
-              progress={duration ? position / duration : 0}
-            />
-          ) : (
-            <div
-              className={"peaks" + (wave.length ? "" : " ticks")}
-              aria-hidden="true"
-            >
-              {wave.map((v, i) => (
-                <i
-                  key={i}
-                  className={
-                    i < (position / duration) * wave.length ? "past" : ""
-                  }
-                  style={{
-                    height:
-                      Math.min(100, Math.max(7, Math.sqrt(v) * 100)) + "%",
-                  }}
-                />
-              ))}
-            </div>
-          )}
+          <PitchView
+            pitch={pitch}
+            progress={duration ? position / duration : 0}
+          />
           {showPlayhead && (
             <div
               ref={playhead}
@@ -265,11 +213,10 @@ export function Remote({
             min={0}
             max={duration}
             step="any"
-            disabled={
-              disabled || !duration || (!audio.current?.src && !pitch.chart)
-            }
+            disabled={disabled || !duration}
             value={position}
             onChange={(e) => {
+              stopAt.current = undefined;
               if (audio.current?.src)
                 audio.current.currentTime = e.target.valueAsNumber;
               seek(e.target.valueAsNumber);
@@ -278,12 +225,27 @@ export function Remote({
         </div>
         <time>{clock(position > 0 ? position : duration)}</time>
       </div>
-      {pitch.visible && pitch.chart && (
-        <small className="pitch-note">
-          반주가 섞이면 음정이 다르게 표시될 수 있어요.
-        </small>
+      {pitch.failed && (
+        <button onClick={pitch.retry}>음정 다시 불러오기</button>
       )}
-      {pitch.visible && pitch.unsaved && (
+      {model && plot && !disabled && duration > 0 && (
+        <PitchMarks
+          key={model.boardFor(post)}
+          model={model}
+          post={post}
+          plot={plot}
+          heightAt={pitch.chart?.heightAt ?? (() => 50)}
+          position={position}
+          jump={jump}
+          listen={({ start, end }) => {
+            if (busy) return;
+            jump(start / 1000);
+            stopAt.current = end > start ? end / 1000 : undefined;
+            void toggle(start / 1000);
+          }}
+        />
+      )}
+      {pitch.unsaved && (
         <small role="alert">
           분석 결과를 저장하지 못했어요. 다음에 다시 분석할 수 있어요.
         </small>

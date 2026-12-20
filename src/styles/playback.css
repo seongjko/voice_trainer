@@ -39,31 +39,6 @@ button.listen:not(:disabled):hover {
   flex: 1;
   min-width: 0;
 }
-.peaks,
-.wave {
-  display: flex;
-  height: 100%;
-  gap: 2px;
-  align-items: center;
-}
-.peaks i,
-.wave i {
-  flex: 1;
-  border-radius: 6px;
-  background: #958e85;
-}
-.peaks .past,
-.wave i {
-  background: var(--accent);
-}
-.peaks.ticks {
-  background: repeating-linear-gradient(
-      90deg,
-      #aaa399 0 2px,
-      transparent 2px 5px
-    )
-    center / 100% 6px no-repeat;
-}
 .timeline input {
   appearance: none;
   position: absolute;
@@ -83,10 +58,6 @@ button.listen:not(:disabled):hover {
 }
 .timeline input:disabled {
   visibility: hidden;
-}
-.wave {
-  height: 64px;
-  cursor: pointer;
 }
 audio:not(.deck audio) {
   width: 100%;
@@ -114,41 +85,9 @@ audio:not(.deck audio) {
   .timeline {
     height: 34px;
   }
-  .peaks {
-    gap: 1.5px;
-  }
   .deck time {
     font-size: 12px;
   }
-}
-@media (max-width: 520px) {
-  .peaks i:nth-child(even),
-  .wave i:nth-child(even) {
-    display: none;
-  }
-}
-
-.view-picker {
-  display: inline-flex;
-  background: var(--soft);
-  padding: 3px;
-  border-radius: 10px;
-  margin-top: 12px;
-}
-.view-picker button {
-  font-size: 13px;
-  min-height: 32px;
-  padding: 0 14px;
-  border-radius: 8px;
-  color: var(--muted);
-}
-.view-picker button[aria-pressed="true"] {
-  background: white;
-  color: var(--ink);
-  box-shadow: 0 1px 4px #3427151a;
-}
-.view-picker + .deck {
-  margin-top: 7px;
 }
 .pitch .timeline {
   height: 96px;
@@ -216,4 +155,143 @@ audio:not(.deck audio) {
     grid-row: 1;
     grid-column: 1/-1;
   }
+}
+.pitch-marks,
+.timeline {
+  --mark: #5a51ae;
+}
+.pitch-marks .correct,
+.timeline .correct {
+  --mark: #cf3829;
+}
+.pitch-marks .good,
+.timeline .good {
+  --mark: var(--green);
+}
+.pitch-marks .tip,
+.timeline .tip {
+  --mark: #b07400;
+}
+.pitch-marks .private_note,
+.timeline .private_note {
+  --mark: #536578;
+}
+.mark-band,
+.mark-surface,
+.timeline .mark-pin,
+.draft-pin {
+  position: absolute;
+}
+.mark-band {
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: var(--mark);
+  opacity: 0.13;
+}
+.mark-surface {
+  inset: 0;
+  touch-action: none;
+  cursor: crosshair;
+}
+.timeline .mark-pin,
+.draft-pin {
+  transform: translate(-50%, -50%);
+}
+.timeline .mark-pin {
+  width: 30px;
+  min-height: 34px;
+  z-index: 1;
+}
+.timeline .mark-pin i,
+.draft-pin,
+.mark-list i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--mark);
+  border: 2px solid white;
+  box-shadow: 0 1px 4px #28211544;
+}
+.timeline .mark-pin[aria-pressed="true"] i,
+.draft-pin {
+  outline: 2px solid var(--mark);
+}
+.pitch-marks {
+  margin-top: 5px;
+  font-size: 14px;
+}
+.pitch-marks .add-mark {
+  color: var(--green);
+  padding: 0 5px;
+}
+.mark-list {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 5px 0 10px;
+}
+.mark-list button {
+  font-size: 13px;
+  min-height: 34px;
+  padding: 4px 9px;
+  border-radius: 16px;
+  background: white;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.mark-list i {
+  width: 9px;
+  height: 9px;
+  border: none;
+  box-shadow: none;
+}
+.mark-list button[aria-pressed="true"] {
+  color: var(--mark);
+  box-shadow: inset 0 0 0 1.5px var(--mark);
+  background: color-mix(in srgb, var(--mark) 6%, white);
+}
+.mark-detail {
+  background: #f8f7f4;
+  border-radius: 14px;
+  padding: 12px;
+  margin: 6px 0 10px;
+}
+.mark-detail p {
+  white-space: pre-wrap;
+  margin: 4px 0;
+}
+.mark-body {
+  border-left: 3px solid var(--mark);
+  padding-left: 10px;
+  margin: 10px 0;
+}
+.mark-body strong {
+  color: var(--mark);
+}
+.mark-times {
+  margin: 10px 0;
+  align-items: end;
+  gap: 6px;
+}
+.mark-times label {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mark-times .icon {
+  flex-shrink: 0;
+}
+.mark-detail .mark-times input[type="number"] {
+  padding: 6px;
+  min-height: 40px;
+  color: var(--ink);
+}
+.mark-detail textarea {
+  resize: vertical;
+  margin: 7px 0;
+}
+.mark-detail button.primary {
+  min-height: 40px;
 }
