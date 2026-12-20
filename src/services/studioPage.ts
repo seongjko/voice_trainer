@@ -76,6 +76,9 @@ function post(value: unknown): Post {
     created: date(p.created),
     expires: p.expires == null ? null : date(p.expires),
     readers: list(p.readers, text),
+    boards: list(p.boards ?? [], text),
+    posted: date(p.posted ?? p.created),
+    peaks: list(p.peaks ?? [], number).map((n) => n / 100),
   };
 }
 export function parseStudioPage(value: unknown): StudioPage {

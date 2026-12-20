@@ -1,44 +1,60 @@
 import type { StudioModel } from "../studio/useStudio";
-import { Users } from "lucide-react";
-import { db } from "../../api";
-import { PersonalRoom, StudentStudio } from "../student/StudentStudio";
+import { StudentStudio } from "../student/StudentStudio";
 import { TeacherClassroom } from "../teacher/TeacherClassroom";
-export function Sidebar({ model }: { model: StudioModel }) {
-  const { me, rooms, home, busy, edit, room, change } = model;
+import { LockKeyhole, CalendarClock } from "lucide-react";
+
+export function Sidebar({ model: m }: { model: StudioModel }) {
   return (
-    <aside className="panel">
-      {!me.teacher && <PersonalRoom model={model} />}{" "}
-      <div className="connections">
-        <h3>
-          <Users />
-          {me.teacher ? "수강생" : "선생님"} <span>{rooms.length}명</span>
-        </h3>
-        {!rooms.length && (
+    <aside className={!m.me.teacher && !m.rooms.length ? "solo" : undefined}>
+      <nav aria-label="게시판 선택">
+        {m.me.teacher ? (
+          <TeacherClassroom model={m} />
+        ) : (
+          <StudentStudio model={m} />
+        )}
+        <h4>
+          <LockKeyhole />
+          1:1 게시판
+        </h4>
+        {m.rooms.map((r, i) => (
+          <button
+            key={r.id}
+            className="room-link"
+            disabled={!!m.edit}
+            aria-label={m.peer(r)}
+            aria-pressed={m.room.id === r.id}
+            onClick={() => m.selectRoom(r.id)}
+          >
+            <span className={"avatar tone" + (i % 4)}>
+              {m.peer(r)?.slice(0, 1)}
+            </span>
+            <span>
+              {m.peer(r)}
+              {!m.me.teacher && r.tutor !== m.me.instructor ? " 선생님" : ""}
+            </span>
+            {m.unreadRooms.has(r.id) ? (
+              <i className="dot" aria-label="새 소식" />
+            ) : m.me.teacher && r.pending > 0 ? (
+              <b>{r.pending}</b>
+            ) : null}
+          </button>
+        ))}
+        {!m.rooms.length && (
           <small>
-            {me.teacher
-              ? "요청을 수락하면 수강생이 표시돼요."
-              : "지금은 나만 볼 수 있어요."}
+            {m.me.teacher
+              ? "연결된 수강생이 없어요."
+              : "선생님과 연결하면 둘만의 게시판이 생겨요."}
           </small>
         )}
+      </nav>
+      <div className="policy">
+        <CalendarClock />
+        <span>
+          음성은 14일간 보관돼요.
+          <br />
+          필요한 파일은 미리 저장하세요.
+        </span>
       </div>
-      {me.teacher ? (
-        <TeacherClassroom model={model} />
-      ) : (
-        <StudentStudio model={model} />
-      )}{" "}
-      {!home && (
-        <button
-          className="link"
-          disabled={busy || !!edit}
-          onClick={() =>
-            confirm(
-              "연결을 해제할까요? 개인 녹음은 유지되며 둘 사이의 피드백과 직접 공유한 파일은 삭제됩니다.",
-            ) && change(() => db.from("pairs").delete().eq("id", room.id))
-          }
-        >
-          연결 해제
-        </button>
-      )}
     </aside>
   );
 }

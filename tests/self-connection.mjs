@@ -49,7 +49,7 @@ try {
       data.pairs = [pair];
       return r.fulfill({ status: 204 });
     }
-    if (key === "studio_page")
+    if (key === "board_page")
       return r.fulfill({ json: studioPage(data, active, req.postDataJSON()) });
     if (key === "mark_read") {
       for (const id of req.postDataJSON().items) {
@@ -90,9 +90,9 @@ try {
   await page.screenshot({ path: "/tmp/request.png" });
   await click("연결 요청 1");
   await click("수락");
+  await click("닫기");
   await click("어드민 학생");
   assert.equal(await page.locator(".request-count").count(), 0);
-  await click("닫기");
   assert.equal(await page.locator(".request-icon").innerText(), "");
   data.posts.push({
     id: "practice",
@@ -101,24 +101,28 @@ try {
     created: new Date().toISOString(),
     expires: new Date(Date.now() + 86400000).toISOString(),
     title: "발성 연습",
+    automatic_title: false,
+    path: "test.webm",
+    body: "오늘은 호흡을 길게 연습했어요.",
     seconds: 30,
   });
   await click("학생 모드로 전환");
   await click("어드민 선생님");
-  await page.locator(".item").click();
-  const detail = page.locator("#detail");
-  await detail.locator(".recording .unread").waitFor();
+  await page.locator(".post-title").click();
+  const detail = page.locator(".recording.opened");
+  await detail.locator(".post-meta .unread").waitFor();
   assert(!/어드민 학생|피드백 남기기/.test(await detail.innerText()));
   await detail.screenshot({ path: "/tmp/question.png" });
-  await click("질문 작성");
-  await page
-    .getByPlaceholder("선생님께 궁금한 점을 적어 주세요")
-    .fill("어디서 숨을 쉴까요?");
+  await page.getByLabel("질문 작성").fill("어디서 숨을 쉴까요?");
   await click("질문 보내기");
-  await page.getByLabel("질문 삭제").waitFor();
+  await page.getByLabel("질문 메뉴").waitFor();
   assert.equal(await page.locator(".item .feedback").count(), 0);
   await click("선생님 모드로 전환");
   await page.locator(".classroom .item").waitFor();
+  await page.getByRole("button", { name: /피드백 대기/ }).click();
+  await page.locator(".classroom .post-title:enabled").waitFor();
+  await click("전체 게시글");
+  await page.locator(".classroom .post-title:enabled").waitFor();
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     assert(
@@ -133,33 +137,36 @@ try {
     );
     await page.screenshot({ path: "/tmp/class" + width + ".png" });
   }
-  await page.locator(".item").click();
+  await page.locator(".post-title").click();
+  await click("녹음 메뉴");
   assert.equal(await page.getByLabel("녹음 삭제").count(), 0);
+  await click("녹음 메뉴");
   await detail.getByText("어디서 숨을 쉴까요?").waitFor();
   assert.equal(await detail.getByLabel("질문 작성").count(), 0);
   await detail.screenshot({ path: "/tmp/teacher-answer.png" });
-  await click("피드백 작성");
-  await page.locator("textarea").fill("호흡 점검");
+  await page.getByLabel("피드백 작성").fill("호흡 점검");
   await click("피드백 보내기");
-  await page.getByLabel("피드백 삭제").waitFor();
+  await page.getByLabel("피드백 메뉴").waitFor();
   assert.equal(
     data.posts.find((p) => p.id === "practice").readers.includes(tutor.id),
     true,
   );
   await click("학생 모드로 전환");
   await click("어드민 선생님");
-  await page.locator(".item .track-icon i").waitFor();
-  await page.locator(".item").click();
+  await page.locator(".item .new").waitFor();
+  await page.locator(".post-title").click();
   await page.getByText("호흡 점검").waitFor();
+  await click("녹음 메뉴");
   await page.getByLabel("녹음 삭제").waitFor();
-  assert.equal(await page.getByLabel("피드백 삭제").count(), 0);
-  await page.locator(".item .track-icon i").waitFor({ state: "detached" });
+  await click("녹음 메뉴");
+  assert.equal(await page.getByLabel("피드백 메뉴").count(), 0);
+  await page.locator(".item .new").waitFor({ state: "detached" });
   assert.equal(
     data.posts.find((p) => p.id === "feedback").readers.includes(me.id),
     true,
   );
-  await detail.locator(".recording .read").waitFor();
-  await detail.locator(".questions .read").waitFor();
+  await detail.locator(".post-meta .read").waitFor();
+  await detail.locator(".question .read").waitFor();
   assert.equal(await detail.getByLabel("피드백 작성").count(), 0);
   await detail.screenshot({ path: "/tmp/student-answer.png" });
   console.log("Admin self-connection UI passed");

@@ -1,3 +1,4 @@
+import { Connections } from "../connections/Connections";
 import type { StudioModel } from "../studio/useStudio";
 import { UserRound, ArrowLeftRight, GraduationCap, LogOut } from "lucide-react";
 import { Logo } from "../../Logo";
@@ -9,6 +10,7 @@ export function Header({ model }: { model: StudioModel }) {
   return (
     <header>
       <Logo />
+      <Connections model={model} />
       <div className="account">
         {me.canSwitch ? (
           <button
@@ -44,6 +46,7 @@ export function Header({ model }: { model: StudioModel }) {
         )}
         <Recovery initial={initialCode} />
         <button
+          disabled={!!edit}
           aria-label="로그아웃"
           title="로그아웃"
           onClick={() =>

@@ -21,6 +21,9 @@ export type Post = Pick<
   created: string;
   seconds: number;
   readers: string[];
+  boards: string[];
+  peaks: number[];
+  posted: string;
 };
 export type StudioPage = {
   actor: string;

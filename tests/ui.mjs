@@ -10,7 +10,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage();
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(process.env.UI_EMAIL ? 22000 : 10000);
   page.on("pageerror", (e) => console.log(e.message));
   page.on("requestfailed", (r) => console.log(r.failure()?.errorText));
   const click = (text) =>
@@ -75,10 +75,9 @@ try {
       await press("저장하기");
       await press("재생");
       await pupil.getByRole("button", { name: "일시정지" }).waitFor();
-      await press("개인 메모 작성");
-      await pupil.locator("textarea").fill("테스트 피드백");
-      await press("저장하기");
-      await pupil.getByText("테스트 피드백").waitFor();
+      await pupil.getByLabel("개인 메모 작성").fill("테스트 피드백");
+      await press("메모 저장");
+      await pupil.locator(".reply").getByText("테스트 피드백").waitFor();
       console.log("audio and feedback ok");
       await press("선생님 연결");
       await press("테스트0 선생님");
@@ -95,9 +94,39 @@ try {
         .getByRole("button", { name: "테스트2", exact: true })
         .waitFor();
       await pupil.bringToFront();
-      await press("새로고침");
+      await press("닫기");
+      await press("선생님 연결");
       await pupil.getByText("연결됨", { exact: true }).waitFor();
       console.log("teacher directory and approval ok");
+      await press("닫기");
+      await press("공유하기");
+      await pupil.locator("dialog .recipient").click();
+      await press("선택한 게시판에 공유");
+      await pupil.getByText("1명과 공유 중").waitFor();
+      await page.bringToFront();
+      await click("닫기");
+      await click("테스트2");
+      await page.locator(".post-title:enabled").click();
+      assert.equal(await page.getByText("테스트 피드백").count(), 0);
+      await click("재생");
+      await page.getByRole("button", { name: "일시정지" }).waitFor();
+      await click("음성으로 작성");
+      await page.getByRole("button", { name: "종료" }).waitFor();
+      await page.waitForTimeout(1500);
+      await click("종료");
+      await page.locator("dialog audio").waitFor();
+      await page.locator("dialog textarea").fill("보컬 답글");
+      await click("피드백 보내기");
+      await page.locator(".reply").getByText("보컬 답글").waitFor();
+      await pupil.bringToFront();
+      await press("테스트0");
+      await pupil.locator(".post-title:enabled").click();
+      await pupil.locator(".reply").getByText("보컬 답글").waitFor();
+      await pupil.locator(".reply .listen").click();
+      await pupil.locator(".reply [aria-label=일시정지]").waitFor();
+      console.log(
+        "explicit sharing, private notes, teacher voice and playback ok",
+      );
     }
   }
 } finally {

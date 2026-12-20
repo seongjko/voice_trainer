@@ -45,7 +45,7 @@ try {
   await fill("email", email);
   await fill("password", next);
   await click("로그인");
-  await p.getByText("내 연습실", { exact: true }).waitFor();
+  await p.getByRole("heading", { name: "내 연습실", exact: true }).waitFor();
   const retry = await p.evaluate(
     async ({ base, email, code, password }) =>
       (

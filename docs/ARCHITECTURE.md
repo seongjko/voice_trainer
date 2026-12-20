@@ -7,7 +7,7 @@
 | 가입, 복구, 세션 | src/main.tsx, features/auth | api.ts, recover-practice |
 | 모드 전환, 화면 배치 | src/Studio.tsx, features/studio/Header.tsx | useStudio.ts, operator_profile |
 | 역할별 명단과 연결 | features/student, features/teacher | features/connections |
-| 목록, 상세, 확인 여부 | features/recording/RecordingList.tsx, RecordingDetail.tsx, ReadStatus.tsx | services/studioPage.ts, studio_page |
+| 목록, 상세, 확인 여부 | features/recording/RecordingList.tsx, RecordingDetail.tsx, ReadStatus.tsx | services/studioPage.ts, board_page |
 | 녹음, 파일, 재생 | features/recording/Editor.tsx, useRecorder.ts, Player.tsx | analysis.ts, services/audio.ts |
 | 화면 스타일 | src/style.css | src/styles 아래 기능별 파일과 import 순서 |
 
@@ -17,8 +17,8 @@
 
 1. Auth 세션을 받아 회원을 결정한다. 일반 회원은 최초 한 번 members를 만들고 운영자는 서버에서 세션별 프로필을 읽는다. 활성 회원이 바뀌면 Studio를 새로 마운트한다.
 2. useStudio는 방, 페이지, 상세 선택, 편집 상태를 소유한다. 화면이 보이는 동안 30초 간격과 복귀 시점에 목록을 갱신한다. 방이나 페이지 전환 시 이전 녹음을 비우고 늦게 도착한 응답은 버린다.
-3. studio_page는 현재 방에서 최신 녹음 20건과 관련 답글을 함께 반환한다. 선생님 전체 목록은 연결 패널을 열었을 때만 요청한다. parseStudioPage에서 응답을 검증한다. 상세를 열면 아직 읽지 않은 항목만 묶어 mark_read에 전달한다.
-4. Editor는 파일을 검증하고 useRecorder는 마이크 트랙, 타이머, 오디오 컨텍스트를 정리한다. 파형과 길이는 같은 Blob당 한 번 계산한다. 원격 파일은 재생이나 다운로드 요청이 있을 때만 받는다.
+3. board_page는 현재 방에서 게시 시각 기준 최신 녹음 20건과 관련 답글을 함께 반환한다. 선생님의 기본 화면은 연결된 게시판 전체를 모아 보여주고 waiting으로 미답변 게시글을 필터링한다. 답글을 보낼 대상은 해당 녹음의 게시판 UUID로 정한다. 선생님 전체 목록은 연결 패널을 열었을 때만 요청한다. parseStudioPage에서 응답을 검증한다. 상세를 열면 아직 읽지 않은 항목만 묶어 mark_read에 전달한다.
+4. Editor는 파일을 검증하고 useRecorder는 마이크 트랙, 타이머, 오디오 컨텍스트를 정리한다. 파형과 길이는 같은 Blob당 한 번 계산한다. publish_audio는 분석한 100개의 파형 높이를 함께 저장한다. 원격 파일은 재생이나 다운로드 요청이 있을 때만 받는다. 파형이 없는 이전 글은 첫 재생 때 계산한다.
 
 ## 변경 규칙
 
@@ -29,5 +29,5 @@
 ## 브라우저 캐시
 
 - Vercel은 파일명에 해시가 붙은 /assets/ 파일에 1년간 immutable을 적용한다. HTML과 서비스 워커는 장기 캐시에서 제외한다.
-- 일반 회원의 첫 studio_page 응답에서 본인 프로필과 목록을 함께 읽는다. 읽음 처리가 성공하면 열린 목록을 로컬에서 갱신한다.
+- 일반 회원의 첫 board_page 응답에서 본인 프로필과 목록을 함께 읽는다. 읽음 처리가 성공하면 열린 목록을 로컬에서 갱신한다.
 - useStudio는 같은 프로필에서 최근 6개 목록의 표시용 정보를 메모리에 보관한다. 서버 조회 후 30초 안에 이동하면 먼저 표시하고 서버에서 다시 조회한다. 확인 전에는 상세 열기를 막는다. 제목, 본문, 오디오 경로와 파일은 목록 캐시에서 제외한다. 로그아웃과 역할 전환 시 컴포넌트와 함께 캐시를 폐기한다.

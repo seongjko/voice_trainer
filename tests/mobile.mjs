@@ -28,11 +28,16 @@ try {
   await page.route("**/rest/v1/**", (route) => {
     const table = new URL(route.request().url()).pathname.split("/").pop();
     calls.push(table);
+    if (table === "share_recording") {
+      const { item, target } = route.request().postDataJSON();
+      posts.find((p) => p.id === item).boards = [target];
+      return route.fulfill({ status: 204 });
+    }
     return route.fulfill({
       json:
         table === "members"
           ? [member]
-          : table === "studio_page"
+          : table === "board_page"
             ? studioPage(
                 { ...data, posts },
                 member,
@@ -58,7 +63,7 @@ try {
     page.getByRole("button", { name, exact: true }).click();
   await click("로그인");
   await page.locator(".item").first().waitFor();
-  assert.deepEqual(calls, ["studio_page"]);
+  assert.deepEqual(calls, ["board_page"]);
   assert.equal(await page.locator(".mode-switch").count(), 0);
   for (const width of [1440, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 820 });
@@ -103,20 +108,25 @@ try {
   await page.route("**/functions/v1/vocal-audio**", (r) =>
     r.fulfill({ body: wav, contentType: "audio/wav" }),
   );
-  await page.locator(".item").first().click();
+  await page.locator(".post-title").first().click();
   const detail = page.locator("#detail");
-  await detail.getByText("선생님 피드백").waitFor();
+  await detail.getByLabel("개인 메모 작성").waitFor();
   await detail.screenshot({ path: "/tmp/detail320.png" });
   await page.setViewportSize({ width: 390, height: 820 });
-  await click("재생");
+  await page.getByRole("button", { name: "재생", exact: true }).first().click();
   await click("일시정지");
-  await page.locator(".peaks").waitFor();
+  await page.locator(".peaks").first().waitFor();
   await detail.screenshot({ path: "/tmp/detail390.png" });
   const dl = page.waitForEvent("download");
+  await page.getByLabel("녹음 메뉴").first().click();
   await click("다운로드");
   assert((await dl).suggestedFilename().endsWith(".wav"));
-  await click("개인 메모 작성");
-  await page.locator("textarea").waitFor();
+  await page.getByLabel("개인 메모 작성").fill("내 메모");
+  await click("음성으로 작성");
+  await page.locator("dialog").getByText("종료").waitFor();
+  await page.waitForTimeout(1200);
+  await click("종료");
+  await page.locator("dialog textarea").waitFor();
   await click("취소");
   await page.reload();
   await page.locator(".item").first().waitFor();
@@ -144,8 +154,8 @@ try {
     },
   );
   await click("새로고침");
-  await page.locator(".feedback").waitFor();
-  await page.locator(".item").first().click();
+  await page.locator(".thread-toggle").first().getByText("2").waitFor();
+  await page.locator(".post-title").first().click();
   const journals = detail.locator(".journal");
   assert.match(await journals.first().innerText(), /나의 메모/);
   assert.doesNotMatch(await journals.first().innerText(), /발성 피드백/);
@@ -161,7 +171,7 @@ try {
     resume = resolve;
   });
   await page.route(
-    "**/rest/v1/rpc/studio_page**",
+    "**/rest/v1/rpc/board_page**",
     async (route) => {
       await pending;
       await route.fallback();
@@ -169,11 +179,11 @@ try {
     { times: 1 },
   );
   await click("이전");
-  const cached = page.locator(".item").nth(19);
+  const cached = page.locator(".post-title").nth(19);
   await cached.waitFor();
   assert(await cached.isDisabled());
   resume();
-  await page.locator(".item:enabled").nth(19).waitFor();
+  await page.locator(".post-title:enabled").nth(19).waitFor();
   for (const id of ["A", "B"]) {
     data.members.push({ id, nickname: "선생님 " + id, teacher: true });
     data.pairs.push({
@@ -183,12 +193,26 @@ try {
       accepted_at: "2020-01-01T00:00:00Z",
     });
   }
+  await click("새로고침");
+  await page.getByRole("button", { name: "선생님 A", exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "공유하기", exact: true })
+    .first()
+    .click();
+  await page
+    .locator("dialog")
+    .getByRole("button", { name: "선생님 A" })
+    .click();
+  await click("선택한 게시판에 공유");
+  await page.getByText("1명과 공유 중").waitFor();
+  assert.deepEqual(posts[0].boards, ["roomA"]);
+  posts[0].boards.push("roomB");
   posts[0].readers = ["A"];
   await click("새로고침");
   await page.getByText("1/2 확인").waitFor();
-  await page.locator(".item").first().click();
-  await detail.locator(".recording .read").waitFor();
-  await detail.locator(".recording .unread").waitFor();
+  await page.locator(".post-title").first().click();
+  await page.locator(".recording.opened .read").waitFor();
+  await page.locator(".recording.opened .unread").waitFor();
   const picker = page.waitForEvent("filechooser");
   await click("파일 업로드");
   await (await picker).setFiles([]);
@@ -196,7 +220,7 @@ try {
   await page.getByText("일시정지").waitFor();
   await page.waitForTimeout(1400);
   await click("종료");
-  await page.locator("audio").waitFor();
+  await page.locator("dialog audio").waitFor();
   console.log("mobile studio ok");
 } finally {
   await browser.close();

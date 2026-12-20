@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Pause, Play, Square, Upload } from "lucide-react";
 import { Player, clock } from "./Player";
 import { analyze } from "./analysis";
-import { act, message } from "../../api";
+import { db, message } from "../../api";
 import { upload, composePost } from "../../services/audio";
 import { useRecorder } from "./useRecorder";
 import { MAX_BYTES, MAX_FILE_MIB } from "../../config";
@@ -22,6 +22,8 @@ export default function Editor({
   reply,
   done,
   initial,
+  initialText = "",
+  destination,
 }: {
   autoRecord?: boolean;
   personal?: boolean;
@@ -30,10 +32,12 @@ export default function Editor({
   reply?: string;
   done: (id?: string) => void;
   initial?: File;
+  initialText?: string;
+  destination: string;
 }) {
   const [file, choose] = useState<File>(),
     [title, name] = useState(""),
-    [body, note] = useState(""),
+    [body, note] = useState(initialText),
     [error, warn] = useState(""),
     [time, tick] = useState(0),
     [progress, show] = useState(-1);
@@ -99,7 +103,12 @@ export default function Editor({
       if (file) {
         await upload(file, post.path!, ctl.signal, show);
         ctl.signal.throwIfAborted();
-        await act(post.id, "publish");
+        const { peaks } = await analyze(file);
+        const { error } = await db.rpc("publish_audio", {
+          item: post.id,
+          waveform: peaks.map((v) => Math.min(100, Math.round(v * 100))),
+        });
+        if (error) throw error;
       }
       done(reply || post.id);
     } catch (e) {
@@ -127,8 +136,9 @@ export default function Editor({
             ? question
               ? "선생님께 질문하기"
               : "피드백 작성"
-            : "새 녹음 공유"}
+            : "게시판에 녹음 올리기"}
       </h3>
+      <small className="destination">{destination}</small>
       {state ? (
         <>
           <h2>{clock(time)}</h2>
@@ -149,7 +159,7 @@ export default function Editor({
                     </>
                   )}
                 </button>
-                <button onClick={finish}>
+                <button className="stop" onClick={finish}>
                   <Square />
                   종료
                 </button>
@@ -196,7 +206,7 @@ export default function Editor({
               e.target.value = "";
             }}
           />
-          <small>파일을 끌어 놓거나 선택하세요 · 최대 {MAX_FILE_MIB}MB</small>
+          <small>음성 파일 최대 {MAX_FILE_MIB}MB</small>
           <textarea
             maxLength={4000}
             placeholder={
@@ -207,8 +217,8 @@ export default function Editor({
                     ? "선생님께 궁금한 점을 적어 주세요"
                     : "학생에게 전할 피드백을 입력하세요"
                   : personal
-                    ? "메모 (선택)"
-                    : "선생님께 전할 메모 (선택)"
+                    ? "녹음 설명 (공유하면 함께 공개돼요)"
+                    : "선생님께 전할 질문이나 설명"
             }
             value={body}
             onChange={(e) => note(e.target.value)}

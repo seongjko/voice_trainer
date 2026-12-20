@@ -8,7 +8,6 @@ export function Connections({ model }: { model: StudioModel }) {
     invite,
     show,
     choose,
-    error,
     name,
     busy,
     change,
@@ -18,34 +17,30 @@ export function Connections({ model }: { model: StudioModel }) {
   } = model;
   return (
     <>
-      {" "}
-      <div className="between">
-        <h2>{me.teacher ? "내 강의실" : "내 연습실"}</h2>
-        <button
-          className={me.teacher ? "request-icon" : "primary"}
-          aria-label={
-            me.teacher
-              ? "연결 요청" + (requests.length ? " " + requests.length : "")
-              : undefined
-          }
-          title={me.teacher ? "연결 요청" : undefined}
-          aria-expanded={invite}
-          onClick={() => {
-            show(!invite);
-            choose("");
-          }}
-        >
-          <UserPlus />
-          {me.teacher
-            ? requests.length > 0 && (
-                <span className="request-count">{requests.length}</span>
-              )
-            : "선생님 연결"}
-        </button>
-      </div>
-      {error && <p role="alert">{error}</p>}
+      <button
+        disabled={!!model.edit}
+        className={me.teacher ? "request-icon" : "connect"}
+        aria-label={
+          me.teacher
+            ? "연결 요청" + (requests.length ? " " + requests.length : "")
+            : undefined
+        }
+        title={me.teacher ? "연결 요청" : undefined}
+        aria-expanded={invite}
+        onClick={() => {
+          show(!invite);
+          choose("");
+        }}
+      >
+        <UserPlus />
+        {me.teacher
+          ? requests.length > 0 && (
+              <span className="request-count">{requests.length}</span>
+            )
+          : "선생님 연결"}
+      </button>
       {invite && (
-        <section className="panel">
+        <section className="panel contacts">
           <div className="between">
             <h3>{me.teacher ? "받은 연결 요청" : "선생님 선택"}</h3>
             <button className="link" onClick={() => show(false)}>
@@ -54,7 +49,7 @@ export function Connections({ model }: { model: StudioModel }) {
           </div>
           {me.teacher ? (
             <>
-              <p>수락한 시점부터 수강생이 새로 저장하는 녹음을 볼 수 있어요.</p>
+              <p>수락하면 수강생과 둘만의 게시판이 열려요.</p>
               {!requests.length && <small>받은 요청이 없습니다.</small>}
               {requests.map((r) => (
                 <div className="between contact" key={r.pupil}>
@@ -92,8 +87,8 @@ export function Connections({ model }: { model: StudioModel }) {
           ) : (
             <>
               <p>
-                선생님이 수락하면 이후 저장하는 녹음과 메모가 자동으로 공유돼요.
-                이전 기록은 공개되지 않아요.
+                선생님이 수락하면 둘만의 게시판이 열려요. 직접 공유한 녹음만
+                선생님에게 보여요.
               </p>
               {me.canSwitch &&
                 requests.some((r) => r.tutor === me.instructor) && (

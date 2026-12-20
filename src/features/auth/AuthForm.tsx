@@ -32,15 +32,14 @@ export default function Auth({
       <section className="cover">
         <Logo />
         <div className="headline">
-          <small>VOCAL TRAINING STUDIO</small>
           <h1>
-            오늘의 목소리를
+            오늘의 목소리,
             <br />
-            기록하세요<span>.</span>
+            함께 듣고 다듬어요<span>.</span>
           </h1>
-          <p>녹음부터 공유, 피드백까지 한 곳에서.</p>
+          <p>나만의 연습실과 선생님과의 1:1 보컬 게시판</p>
         </div>
-        <img className="mic" src="/studio.svg" />
+        <img alt="" className="mic" src="/studio.svg" />
       </section>
       <section className="entry">
         <form
@@ -111,11 +110,14 @@ export default function Auth({
             }
           }}
         >
-          <Logo />
+          <div className="mini">
+            <Logo />
+            <img alt="" src="/studio.svg" />
+          </div>
           <h2>{mode}</h2>
           <p>
             {login
-              ? "보컬 연습실에 오신 것을 환영합니다."
+              ? "내 연습실에서 오늘의 연습을 이어가세요."
               : join
                 ? "이메일을 아이디로 사용합니다. 인증 없이 바로 가입돼요."
                 : forgot

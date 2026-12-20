@@ -1,26 +1,218 @@
-.read-status {
+.discussion {
+  border-top: 1px solid var(--line);
+  padding: 13px 0 9px;
+}
+.discussion > small {
+  display: block;
+  margin-bottom: 10px;
+}
+.reply {
+  padding: 12px 14px;
+  background: #f6f5f2;
+  border-radius: 14px;
+  margin-bottom: 10px;
+}
+.reply.feedback {
+  background: #f0f6f3;
+}
+.reply.private_note {
+  background: #fdf6e6;
+}
+.byline,
+.byline strong {
+  gap: 7px;
+}
+.byline b,
+.byline time {
   font-size: 12px;
+  color: var(--muted);
+}
+.byline strong {
+  font-size: 14px;
+}
+.byline .menu {
+  margin-left: auto;
+}
+.feedback b {
+  color: var(--green);
+}
+.receipt {
+  margin-top: 5px;
+}
+.receipt:empty {
+  display: none;
+}
+.reply .deck {
+  background: #ffffffbf;
+}
+.comment-entry {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  padding: 5px 0;
+}
+.comment-entry textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  field-sizing: content;
+  min-height: 44px;
+  max-height: 144px;
+  line-height: 22px;
+  padding: 10px 11px;
+  border-radius: 15px;
+}
+.comment-entry textarea::placeholder {
+  font-size: 14px;
+}
+.comment-entry button {
+  width: 41px;
+  height: 44px;
+}
+.comment-entry .icon {
+  margin-left: -7px;
+}
+.comment-entry .voice,
+.comment-entry .submit {
+  width: 44px;
+  color: var(--hot);
+  border-radius: 50%;
+  background: var(--tint);
+}
+.comment-entry .submit {
+  color: white;
+  background: var(--ink);
+}
+@media (max-width: 410px) {
+  .comment-entry {
+    gap: 4px;
+  }
+  .comment-entry textarea::placeholder {
+    font-size: 12px;
+  }
+  .comment-entry button.icon {
+    width: 34px;
+  }
+  .comment-entry textarea {
+    padding: 10px 7px;
+  }
+}
+dialog {
+  padding: 0;
+  border: 0;
+  width: min(92vw, 480px);
+  max-height: 90dvh;
+  color: inherit;
+  background: white;
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+dialog::backdrop {
+  background: rgba(20, 18, 14, 0.4);
+  backdrop-filter: blur(3px);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.editor,
+.share-panel {
+  padding: 26px;
+}
+.editor h3,
+.share-panel h3 {
+  font-size: 22px;
+}
+.editor h2 {
+  margin: 32px 0 16px;
+  font-size: 45px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.editor small,
+.share-panel small {
+  display: block;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.editor .destination {
+  color: var(--hot);
+  margin: 3px 0 20px;
+}
+.editor .row,
+.share-panel .row {
+  margin-top: 14px;
+}
+.editor .row button,
+.share-panel .row button {
+  flex: 1;
+  min-height: 46px;
+  background: var(--soft);
+}
+.editor button.stop,
+.share-panel .row button.primary {
+  color: white;
+  background: var(--ink);
+}
+.editor .row .stop svg {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.editor input:not([type="range"], [type="file"]) {
+  margin-top: 18px;
   font-weight: 600;
-  padding: 4px 9px;
-  border-radius: 8px;
-  line-height: 1.4;
 }
-.read-status.read {
-  background: #e5f6e9;
-  color: #247244;
+.editor .link {
+  width: 100%;
+  margin-top: 7px;
 }
-.read-status.unread {
-  background: #ffeded;
-  color: #af3636;
+.editor textarea {
+  min-height: 108px;
+  resize: vertical;
 }
-.track-meta .read-status {
-  padding: 2px 6px;
+.editor progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--accent);
 }
-.questions .compose {
-  background: #f3f7fd;
-  border-color: #dce6f4;
-  color: #34577d;
+.share-panel p {
+  margin-top: 9px;
 }
-.questions .compose svg {
-  color: #456b96;
+.share-panel > small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.share-panel .recipient {
+  border: 1px solid var(--line);
+  width: 100%;
+  padding: 6px 13px;
+  min-height: 48px;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.recipient[aria-pressed="true"] {
+  color: var(--hot);
+  background: var(--tint);
+}
+@media (max-width: 760px) {
+  .editor,
+  .share-panel {
+    padding: 21px 18px;
+  }
+  .byline time {
+    font-size: 11px;
+  }
+  .reply {
+    padding: 10px;
+  }
+  .byline {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .reply .deck {
+    padding: 9px;
+  }
+  .share-panel .row button.primary {
+    flex: 2;
+  }
 }

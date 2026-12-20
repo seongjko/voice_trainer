@@ -52,8 +52,10 @@ export async function loadPage(
   selected: string,
   page: number,
   directory: boolean,
+  waiting = false,
 ): Promise<StudioPage> {
-  const { data, error } = await db.rpc("studio_page", {
+  const { data, error } = await db.rpc("board_page", {
+    waiting,
     selected,
     page_number: page,
     page_size: PAGE_SIZE,

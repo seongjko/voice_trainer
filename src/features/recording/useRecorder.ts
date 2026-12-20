@@ -15,6 +15,7 @@ export function useRecorder({ prepare, tick, warn, onFile }: RecorderOptions) {
   const stop = useRef(() => {});
   useEffect(() => () => stop.current(), []);
   async function start() {
+    document.querySelectorAll("audio").forEach((el) => el.pause());
     prepare();
     warn("");
     record("loading");

@@ -22,6 +22,8 @@ export function useStudio({
   const awaitingPreview = useRef(false);
   const [selectedRoomId, setRoom] = useState("");
   const [selectedPostId, selectPost] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const [loading, setLoading] = useState(!initialPage);
   const [page, setPage] = useState(0);
   const [edit, setEdit] = useState<"" | "new" | "reply">("");
   const [error, warn] = useState("");
@@ -36,29 +38,29 @@ export function useStudio({
   const [preview, showPreview] = useState(false);
   const fetchedAt = useRef(Date.now());
   const sequence = useRef(0);
+  const latestRefresh = useRef(refresh);
+  latestRefresh.current = refresh;
   const rooms = snapshot?.rooms ?? [];
   const requests = snapshot?.requests ?? [];
   const people = snapshot?.members ?? [me];
   const total = snapshot?.total ?? 0;
-  const room = rooms.find((r) => r.id === selectedRoomId) ??
-    (me.teacher ? rooms[0] : undefined) ?? {
-      id: me.id,
-      tutor: me.id,
-      pupil: me.id,
-      accepted_at: "",
-      pending: 0,
-    };
-  const home = room.id === me.id;
+  const room = rooms.find((r) => r.id === selectedRoomId) ?? {
+    id: me.id,
+    tutor: me.id,
+    pupil: me.id,
+    accepted_at: "",
+    pending: 0,
+  };
+  const aggregate = room.id === me.id && me.teacher;
+  const home = room.id === me.id && !me.teacher;
   const teachers = people.filter((p) => p.teacher && p.id !== me.id);
   const names = new Map(people.map((p) => [p.id, p.nickname]));
   const name = (id: string) => names.get(id);
   const peer = (r: Room) => name(me.teacher ? r.pupil : r.tutor);
   const viewers = (post: Post) =>
-    rooms.filter(
-      (r) =>
-        r.pupil === post.room &&
-        Date.parse(r.accepted_at) <= Date.parse(post.created),
-    );
+    rooms.filter((r) => post.boards.includes(r.id));
+  const boardFor = (post: Post) =>
+    aggregate ? (viewers(post)[0]?.id ?? post.room) : room.id;
   const unread = (post: Post) =>
     post.author !== me.id && !post.readers.includes(me.id);
   const unreadRooms = new Set(snapshot?.unread);
@@ -73,10 +75,6 @@ export function useStudio({
   }
   const current = roots.find((p) => p.id === selectedPostId);
   const thread = threads.get(selectedPostId)?.slice().reverse() ?? [];
-  const answered = new Set(
-    posts.filter((p) => p.kind === "feedback").map((p) => p.parent),
-  );
-
   async function run(work: () => Promise<unknown>) {
     try {
       warn("");
@@ -93,13 +91,18 @@ export function useStudio({
       selectedRoomId || me.id,
       page,
       invite && !me.teacher,
+      waiting,
     ).catch((error) => {
-      if (ticket === sequence.current && awaitingPreview.current) clearPosts();
+      if (ticket === sequence.current) {
+        if (awaitingPreview.current) clearPosts();
+        setLoading(false);
+      }
       throw error;
     });
     if (ticket !== sequence.current) return;
     awaitingPreview.current = false;
     showPreview(false);
+    setLoading(false);
     if (result.actor !== me.id) {
       pages.current.clear();
       update(undefined);
@@ -128,17 +131,20 @@ export function useStudio({
     fetchedAt.current = Date.now();
     update(result);
   }
-  function selectRoom(id: string) {
-    if (edit || room.id === (id || me.id)) return;
-    switchList(id || me.id, 0);
+  function selectRoom(id: string, filter = false) {
+    if (edit || (room.id === (id || me.id) && waiting === filter)) return;
+    setWaiting(filter);
+    show(false);
+    switchList(id || me.id, 0, filter);
     setRoom(id);
     selectPost("");
     setPage(0);
   }
-  function switchList(target: string, next: number) {
+  function switchList(target: string, next: number, filter = waiting) {
+    setLoading(true);
     const cache = pages.current;
     if (snapshot && !preview && snapshot.posts.length) {
-      const key = room.id + "/" + page;
+      const key = room.id + "/" + page + "/" + waiting;
       cache.delete(key);
       cache.set(key, {
         until: fetchedAt.current + POLL_MS,
@@ -152,7 +158,7 @@ export function useStudio({
       });
       if (cache.size > 6) cache.delete(cache.keys().next().value!);
     }
-    const hit = cache.get(target + "/" + next);
+    const hit = cache.get(target + "/" + next + "/" + filter);
     if (snapshot && hit && hit.until > Date.now()) {
       sequence.current++;
       awaitingPreview.current = true;
@@ -178,7 +184,7 @@ export function useStudio({
       if (result.error) throw result.error;
       pages.current.clear();
       choose("");
-      await refresh();
+      await latestRefresh.current();
     }).finally(() => wait(false));
   }
   useEffect(() => {
@@ -198,7 +204,7 @@ export function useStudio({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", load);
     };
-  }, [selectedRoomId, page, invite]);
+  }, [selectedRoomId, page, invite, waiting]);
   useEffect(() => {
     setEdit("");
     drop(undefined);
@@ -208,8 +214,11 @@ export function useStudio({
     if (!current && edit === "reply") setEdit("");
   }, [current, edit]);
   useEffect(() => {
-    if (!current) return;
-    const ids = [current, ...thread].filter(unread).map((p) => p.id);
+    if (!current || preview || document.hidden) return;
+    void acknowledge([current, ...thread]);
+  }, [snapshot, selectedPostId]);
+  function acknowledge(entries: Post[]) {
+    const ids = entries.filter(unread).map((p) => p.id);
     if (ids.length)
       void run(async () => {
         const ticket = sequence.current;
@@ -227,21 +236,28 @@ export function useStudio({
             },
         );
       });
-  }, [snapshot, selectedPostId]);
+  }
   function done(id?: string) {
     setEdit("");
     drop(undefined);
     if (id) {
       pages.current.clear();
+
       selectPost(id);
       if (page && edit === "new") {
         clearPosts();
         setPage(0);
-      } else void run(refresh);
+      } else void run(latestRefresh.current);
     }
   }
   return {
     me,
+    aggregate,
+    waiting,
+    loading,
+    boardFor,
+    acknowledge,
+    invalidate: () => pages.current.clear(),
     initialCode,
     onMode,
     rooms,
@@ -259,9 +275,9 @@ export function useStudio({
     threads,
     current,
     thread,
-    answered,
+
     run,
-    refresh,
+    refresh: () => latestRefresh.current(),
     selectRoom,
     selectPost,
     navigate,

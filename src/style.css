@@ -1,8 +1,8 @@
 @import "./styles/base.css";
 @import "./styles/auth.css";
+@import "./styles/account.css";
 @import "./styles/layout.css";
+@import "./styles/classroom.css";
 @import "./styles/library.css";
 @import "./styles/playback.css";
-@import "./styles/account.css";
-@import "./styles/classroom.css";
 @import "./styles/feedback.css";

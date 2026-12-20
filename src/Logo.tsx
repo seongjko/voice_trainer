@@ -1,7 +1,7 @@
 export function Logo() {
   return (
     <strong className="logo">
-      <img width="36" src="/icon.svg" />
+      <img alt="" width="36" src="/icon.svg?v=2" />
       Vocalog
     </strong>
   );

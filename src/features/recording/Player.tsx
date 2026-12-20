@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Pause, Play } from "lucide-react";
+import { LoaderCircle, Download, Pause, Play } from "lucide-react";
 import { download } from "../../services/audio";
 import type { Post } from "../../types/studio";
 import { analyze } from "./analysis";
@@ -60,51 +60,66 @@ export function Player({ blob, name }: { blob: Blob; name: string }) {
   );
 }
 
-export function Remote({ post }: { post: Post }) {
+export async function saveAudio(post: Post) {
+  const blob = await download(post.id);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = (post.title || "음성") + "." + post.path?.split(".").pop();
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+export function Remote({
+  post,
+  onListen,
+  disabled = false,
+}: {
+  post: Post;
+  onListen: () => void;
+  disabled?: boolean;
+}) {
   const audio = useRef<HTMLAudioElement>(null);
-  const [blob, setBlob] = useState<Blob>(),
-    [busy, wait] = useState(false),
-    [error, warn] = useState(""),
+  const [busy, wait] = useState(false),
     [playing, play] = useState(false),
     [position, seek] = useState(0);
-  const wave = useWave(blob);
+  const [error, warn] = useState(""),
+    [legacy, analyzeLegacy] = useState<Blob>();
+  const oldWave = useWave(legacy);
+  const wave = post.peaks.length ? post.peaks : oldWave;
   const duration = post.seconds || 0;
   const source = useRef("");
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const element = audio.current!;
+    return () => {
+      element.pause();
       if (source.current) URL.revokeObjectURL(source.current);
-    },
-    [],
-  );
-  async function action(save: boolean) {
-    const a = audio.current;
-    if (!a || busy) return;
-    warn("");
-    if (!save && !a.paused) {
-      a.pause();
+    };
+  }, []);
+  async function toggle() {
+    const el = audio.current;
+    if (!el || busy || disabled) return;
+    if (!el.paused) {
+      el.pause();
       return;
     }
+    warn("");
     wait(true);
     try {
       if (!source.current) {
         const file = await download(post.id);
-        if (audio.current !== a) return;
-        setBlob(file);
+        if (audio.current !== el) return;
+        if (!post.peaks.length) analyzeLegacy(file);
         source.current = URL.createObjectURL(file);
-        a.src = source.current;
+        el.src = source.current;
       }
-      if (save) {
-        const link = document.createElement("a");
-        link.download =
-          (post.title || "음성") + "." + post.path?.split(".").pop();
-        link.href = source.current;
-        link.click();
-      } else await a.play();
+      if (document.querySelector("dialog[open]")) return;
+      await el.play();
+      onListen();
     } catch (e) {
       warn(
         e instanceof DOMException && e.name === "NotAllowedError"
           ? "재생을 다시 눌러 주세요."
-          : "파일을 열지 못했어요. 다시 시도해 주세요.",
+          : "음성을 불러올 수 없어요. 연결과 재생 권한을 확인하세요.",
       );
     } finally {
       wait(false);
@@ -115,68 +130,61 @@ export function Remote({ post }: { post: Post }) {
       <div className="deck">
         <audio
           ref={audio}
-          onPlaying={() => play(true)}
+          onPlay={(event) => {
+            for (const other of document.querySelectorAll("audio"))
+              if (other !== event.currentTarget) other.pause();
+            play(true);
+          }}
           onPause={() => play(false)}
           onTimeUpdate={(e) => seek(e.currentTarget.currentTime)}
+          onEnded={() => seek(0)}
         />
         <button
           className="listen"
           aria-label={playing ? "일시정지" : "재생"}
-          disabled={busy}
-          onClick={() => action(false)}
+          disabled={busy || disabled}
+          onClick={toggle}
         >
-          {playing ? <Pause /> : <Play />}
+          {busy ? (
+            <LoaderCircle className="spin" />
+          ) : playing ? (
+            <Pause />
+          ) : (
+            <Play />
+          )}
         </button>
         <div className="timeline">
-          {wave.length > 0 && (
-            <div
-              className="peaks"
-              onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const next = (duration * (e.clientX - rect.left)) / rect.width;
-                audio.current!.currentTime = next;
-                seek(next);
-              }}
-            >
-              {wave.map((v, i) => (
-                <i
-                  key={i}
-                  style={{
-                    height: Math.max(6, v * 100) + "%",
-                    background:
-                      i < (position / duration) * 100 ? "#bafa66" : undefined,
-                  }}
-                />
-              ))}
-            </div>
-          )}
+          <div
+            className={"peaks" + (wave.length ? "" : " ticks")}
+            aria-hidden="true"
+          >
+            {wave.map((v, i) => (
+              <i
+                key={i}
+                className={
+                  i < (position / duration) * wave.length ? "past" : ""
+                }
+                style={{
+                  height: Math.min(100, Math.max(7, Math.sqrt(v) * 100)) + "%",
+                }}
+              />
+            ))}
+          </div>
           <input
             type="range"
             aria-label="재생 위치"
             min={0}
             max={duration}
             step="any"
-            disabled={!blob}
+            disabled={!source.current || !duration}
             value={position}
             onChange={(e) => {
               audio.current!.currentTime = e.target.valueAsNumber;
               seek(e.target.valueAsNumber);
             }}
           />
-          <div>
-            {busy ? "불러오는 중…" : clock(position)}
-            <span>{clock(duration)}</span>
-          </div>
         </div>
-        <button
-          className="save"
-          aria-label="다운로드"
-          title="다운로드"
-          disabled={busy}
-          onClick={() => action(true)}
-        >
-          <Download />
-        </button>
+        <time>{clock(position > 0 ? position : duration)}</time>
       </div>
       {error && <small role="alert">{error}</small>}
     </>
