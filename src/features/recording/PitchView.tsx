@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { download } from "../../services/audio";
 import { WAVE_SAMPLE_RATE } from "../../config";
 import { loadPitch, savePitch, type Notes } from "../../services/pitch";
@@ -33,14 +33,18 @@ export function usePitch(id: string, blob?: Blob) {
   const [visible, show] = useState(false);
   const [notes, setNotes] = useState<Notes>();
   const [attempt, retry] = useState(0);
-  const [failed, fail] = useState(false);
+  const [phase, setPhase] = useState<
+    "lookup" | "download" | "analysis" | "failed"
+  >("lookup");
+  const existing = useRef(blob);
+  existing.current = blob;
   const [unsaved, setUnsaved] = useState(false);
   useEffect(() => {
-    if (!visible || notes) return;
+    if (!attempt || notes) return;
     const controller = new AbortController();
     const { signal } = controller;
     let worker: Worker | undefined;
-    fail(false);
+    setPhase("lookup");
     async function analyze() {
       const cached = await loadPitch(id, signal);
       signal.throwIfAborted();
@@ -48,7 +52,10 @@ export function usePitch(id: string, blob?: Blob) {
         setNotes(cached);
         return;
       }
-      const file = blob ?? (await download(id, signal));
+      setPhase("download");
+      const file = existing.current ?? (await download(id, signal));
+      signal.throwIfAborted();
+      setPhase("analysis");
       const bytes = await file.arrayBuffer();
       signal.throwIfAborted();
       const buffer = await new OfflineAudioContext(
@@ -67,7 +74,7 @@ export function usePitch(id: string, blob?: Blob) {
         worker?.terminate();
       };
       worker.onerror = () => {
-        fail(true);
+        setPhase("failed");
         worker?.terminate();
       };
       const samples = buffer.getChannelData(0);
@@ -76,23 +83,24 @@ export function usePitch(id: string, blob?: Blob) {
       ]);
     }
     void analyze().catch(() => {
-      if (!signal.aborted) fail(true);
+      if (!signal.aborted) setPhase("failed");
     });
     return () => {
       controller.abort();
       worker?.terminate();
     };
-  }, [visible, id, notes, blob, attempt]);
+  }, [id, notes, attempt]);
   const chart = useMemo(() => notes && graph(notes), [notes]);
-  const message = failed
-    ? "분석 실패 · 음정을 다시 선택해 주세요"
-    : !notes
-      ? "음정 분석 중…"
-      : !chart
-        ? "뚜렷한 음을 찾지 못했어요"
-        : "";
+  const message = notes
+    ? "뚜렷한 음을 찾지 못했어요"
+    : {
+        lookup: "음정 그래프 불러오는 중…",
+        download: "첫 분석에 필요한 녹음을 받는 중…",
+        analysis: "음정 분석 중…",
+        failed: "음정을 불러오지 못했어요. 음정을 다시 눌러 주세요.",
+      }[phase];
   function select(next: boolean) {
-    if (next && visible && failed) retry((n) => n + 1);
+    if (next && (!attempt || phase === "failed")) retry((n) => n + 1);
     show(next);
   }
   return { visible, show: select, chart, message, notes, unsaved };

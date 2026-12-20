@@ -26,9 +26,14 @@ try {
   }));
   const calls = [];
   const pitchRows = new Map();
+  let resumePitch;
+  const lookupGate = new Promise((resolve) => {
+    resumePitch = resolve;
+  });
+  let lookups = 0;
   let fullDownloads = 0,
     saves = 0;
-  await page.route("**/rest/v1/**", (route) => {
+  await page.route("**/rest/v1/**", async (route) => {
     const table = new URL(route.request().url()).pathname.split("/").pop();
     calls.push(table);
     if (table === "recording_pitch") {
@@ -41,6 +46,8 @@ try {
         saves++;
         return route.fulfill({ status: 201 });
       }
+      lookups++;
+      if (pitchRows.size) await lookupGate;
       const id = new URL(route.request().url()).searchParams
         .get("recording")
         .slice(3);
@@ -170,6 +177,9 @@ try {
   const ranges = [];
   await page.context().route("**/functions/v1/vocal-audio**", async (route) => {
     const headers = await route.request().allHeaders();
+    assert.equal(new URL(route.request().url()).search, "");
+    assert.equal(headers["x-region"], "eu-west-1");
+    assert.equal(headers["x-recording-id"], posts[0].id);
     if (!headers.range) {
       fullDownloads++;
       return route.fulfill({ body: wav, contentType: "audio/wav" });
@@ -200,9 +210,15 @@ try {
   assert.equal(fullDownloads, 1);
   await page.reload();
   await first.getByText("음정", { exact: true }).click();
+  await first.getByText("음정 그래프 불러오는 중…").waitFor();
+  assert.equal(await first.getByText("음정 분석 중…").count(), 0);
+  await first.getByText("파형", { exact: true }).click();
+  await first.getByText("음정", { exact: true }).click();
+  resumePitch();
   await first.locator(".pitch-plot").waitFor();
   assert.equal(fullDownloads, 1);
   assert.equal(saves, 1);
+  assert.equal(lookups, 2);
   const labels = await first.locator(".pitch-line span").allTextContents();
   assert(labels.includes("도") && labels.includes("도♯"));
   assert.doesNotMatch(await first.innerText(), /최저|최고/);
