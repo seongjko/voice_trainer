@@ -118,7 +118,7 @@ try {
   await page.getByLabel("질문 삭제").waitFor();
   assert.equal(await page.locator(".item .feedback").count(), 0);
   await click("선생님 모드로 전환");
-  await page.locator(".item").waitFor();
+  await page.locator(".classroom .item").waitFor();
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     assert(
