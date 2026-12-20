@@ -67,9 +67,9 @@ export function streamRecording(id: string, onWave?: (blob: Blob) => void) {
   };
 }
 
-export async function download(id: string) {
+export async function download(id: string, signal?: AbortSignal) {
   const { url, headers } = await audioRequest(id);
-  const res = await fetch(url, { headers, cache: "no-store" });
+  const res = await fetch(url, { headers, cache: "no-store", signal });
   if (!res.ok) throw Error("재생 권한을 확인하세요.");
   return res.blob();
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Download, Pause, Play } from "lucide-react";
 import { download, streamRecording } from "../../services/audio";
 import type { Post } from "../../types/studio";
+import { PitchView, usePitch } from "./PitchView";
 import { analyze } from "./analysis";
 export const clock = (s: number) =>
   [Math.floor(s / 60), Math.floor(s % 60)]
@@ -84,6 +85,7 @@ export function Remote({
     [position, seek] = useState(0);
   const [error, warn] = useState(""),
     [legacy, analyzeLegacy] = useState<Blob>();
+  const pitch = usePitch(post.id, legacy);
   const oldWave = useWave(legacy);
   const wave = post.peaks.length ? post.peaks : oldWave;
   const duration = post.seconds || 0;
@@ -133,6 +135,7 @@ export function Remote({
           dispose.current = () => URL.revokeObjectURL(url);
           el.src = url;
         }
+        if (position > 0) el.currentTime = position;
       }
       if (document.querySelector("dialog[open]")) return;
       await el.play();
@@ -155,7 +158,23 @@ export function Remote({
   }
   return (
     <>
-      <div className="deck">
+      <div className="view-picker" role="group" aria-label="녹음 보기">
+        <button
+          disabled={disabled}
+          aria-pressed={!pitch.visible}
+          onClick={() => pitch.show(false)}
+        >
+          파형
+        </button>
+        <button
+          disabled={disabled}
+          aria-pressed={pitch.visible}
+          onClick={() => pitch.show(true)}
+        >
+          음정
+        </button>
+      </div>
+      <div className={pitch.visible ? "deck pitch" : "deck"}>
         <audio
           ref={audio}
           onError={(event) => playbackError(event.currentTarget)}
@@ -183,38 +202,54 @@ export function Remote({
           )}
         </button>
         <div className="timeline">
-          <div
-            className={"peaks" + (wave.length ? "" : " ticks")}
-            aria-hidden="true"
-          >
-            {wave.map((v, i) => (
-              <i
-                key={i}
-                className={
-                  i < (position / duration) * wave.length ? "past" : ""
-                }
-                style={{
-                  height: Math.min(100, Math.max(7, Math.sqrt(v) * 100)) + "%",
-                }}
-              />
-            ))}
-          </div>
+          {pitch.visible ? (
+            <PitchView
+              pitch={pitch}
+              progress={duration ? position / duration : 0}
+            />
+          ) : (
+            <div
+              className={"peaks" + (wave.length ? "" : " ticks")}
+              aria-hidden="true"
+            >
+              {wave.map((v, i) => (
+                <i
+                  key={i}
+                  className={
+                    i < (position / duration) * wave.length ? "past" : ""
+                  }
+                  style={{
+                    height:
+                      Math.min(100, Math.max(7, Math.sqrt(v) * 100)) + "%",
+                  }}
+                />
+              ))}
+            </div>
+          )}
           <input
             type="range"
             aria-label="재생 위치"
             min={0}
             max={duration}
             step="any"
-            disabled={!audio.current?.src || !duration}
+            disabled={
+              disabled || !duration || (!audio.current?.src && !pitch.chart)
+            }
             value={position}
             onChange={(e) => {
-              audio.current!.currentTime = e.target.valueAsNumber;
+              if (audio.current?.src)
+                audio.current.currentTime = e.target.valueAsNumber;
               seek(e.target.valueAsNumber);
             }}
           />
         </div>
         <time>{clock(position > 0 ? position : duration)}</time>
       </div>
+      {pitch.visible && pitch.chart && (
+        <small className="pitch-note">
+          추정 음역이에요. 반주가 섞이면 부정확할 수 있어요.
+        </small>
+      )}
       {error && <small role="alert">{error}</small>}
     </>
   );

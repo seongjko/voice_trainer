@@ -28,6 +28,14 @@ try {
   await page.route("**/rest/v1/**", (route) => {
     const table = new URL(route.request().url()).pathname.split("/").pop();
     calls.push(table);
+    if (table === "recording_stars") {
+      const add = route.request().method() === "POST";
+      const id = add
+        ? route.request().postDataJSON().recording
+        : new URL(route.request().url()).searchParams.get("recording").slice(3);
+      posts.find((p) => p.id === id).starred = add;
+      return route.fulfill({ status: 204 });
+    }
     if (table === "share_recording") {
       const { item, target } = route.request().postDataJSON();
       posts.find((p) => p.id === item).boards = [target];
@@ -87,6 +95,20 @@ try {
       .screenshot({ path: "/tmp/header" + width + ".png" });
     await page.screenshot({ path: "/tmp/studio" + width + ".png" });
   }
+  assert.equal(
+    (await page.locator(".feed-heading h2").innerText()).trim(),
+    "내 연습실",
+  );
+  await page.getByLabel("별표 추가").first().click();
+  await page.getByLabel("별표 해제").waitFor();
+  await page.reload();
+  await click("잘된 연습");
+  await page.getByLabel("별표 해제").waitFor();
+  assert.equal(await page.locator(".item").count(), 1);
+  await click("별표 해제");
+  await page.getByText("아직 별표를 표시한 연습이 없어요").waitFor();
+  await click("연습 기록");
+  await page.locator(".item").first().waitFor();
   const wav = Buffer.alloc(8000044);
   wav.write("RIFF");
   wav.writeUInt32LE(wav.length - 8, 4);
@@ -145,6 +167,19 @@ try {
       },
     });
   });
+  const first = page.locator(".item").first();
+  await first.getByText("음정", { exact: true }).click();
+  await first.locator(".pitch-plot").waitFor();
+  await first.getByLabel("재생 위치").fill("8");
+  await first.getByText("00:08").waitFor();
+  assert.equal(await first.locator("audio").evaluate((a) => a.paused), true);
+  assert(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.screenshot({ path: "/tmp/pitch320.png" });
+  await first.getByText("파형", { exact: true }).click();
   await page.locator(".post-title").first().click();
   const detail = page.locator("#detail");
   await detail.getByLabel("개인 메모 작성").waitFor();
@@ -152,7 +187,7 @@ try {
   await page.setViewportSize({ width: 390, height: 820 });
   await page.getByRole("button", { name: "재생", exact: true }).first().click();
   await page.waitForFunction(
-    () => document.querySelector(".deck audio").currentTime > 0,
+    () => document.querySelector(".deck audio").currentTime > 8,
   );
   assert.equal(ranges[0], 0);
   await page.getByLabel("재생 위치").first().fill("420");
