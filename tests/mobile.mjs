@@ -129,13 +129,47 @@ try {
   await page.getByLabel("별표 추가").first().click();
   await page.getByLabel("별표 해제").waitFor();
   await page.reload();
+  await page.locator(".item").nth(2).waitFor();
+  const listCalls = () => calls.filter((x) => x === "board_page").length;
+  const beforeTabs = listCalls();
+  let releaseStars;
+  const gate = new Promise((resolve) => {
+    releaseStars = resolve;
+  });
+  let requests = 0;
+  const holdStars = async (route) => {
+    requests++;
+    await gate;
+    await route.fallback();
+  };
+  await page.route("**/rest/v1/rpc/board_page**", holdStars);
+  const started = page.waitForRequest("**/rest/v1/rpc/board_page**");
   await click("잘된 연습");
+  await started;
+  await click("연습 기록");
+  await page.locator(".post-title:enabled").nth(2).waitFor();
+  await click("잘된 연습");
+  releaseStars();
+  await page.locator(".post-title:enabled").first().waitFor();
+  await page.unroute("**/rest/v1/rpc/board_page**", holdStars);
+  assert.equal(requests, 1);
+  await click("연습 기록");
+  await page.locator(".post-title:enabled").nth(2).waitFor();
+  await click("잘된 연습");
+  assert.equal(listCalls(), beforeTabs + 1);
   await page.getByLabel("별표 해제").waitFor();
   assert.equal(await page.locator(".item").count(), 1);
   await click("별표 해제");
   await page.getByText("아직 별표를 표시한 연습이 없어요").waitFor();
   await click("연습 기록");
   await page.locator(".item").first().waitFor();
+  const afterUnstar = listCalls();
+  await click("잘된 연습");
+  await page.getByText("아직 별표를 표시한 연습이 없어요").waitFor();
+  await click("연습 기록");
+  await page.locator(".post-title:enabled").nth(2).waitFor();
+  assert.equal(listCalls(), afterUnstar);
+  assert.equal(await page.getByLabel("별표 해제").count(), 0);
   const wav = Buffer.alloc(8000044);
   wav.write("RIFF");
   wav.writeUInt32LE(wav.length - 8, 4);
@@ -316,6 +350,17 @@ try {
   await page.getByText("2 / 2").waitFor();
   await page.locator(".item").last().waitFor();
   assert.equal(await page.locator(".item").count(), 1);
+  const beforeBack = listCalls();
+  await click("이전");
+  await page.locator(".post-title:enabled").nth(19).waitFor();
+  await click("다음");
+  await page.getByText("2 / 2").waitFor();
+  assert.equal(listCalls(), beforeBack);
+  // Expire the freshness window without firing the polling timer.
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 31000;
+  });
   let resume;
   const pending = new Promise((resolve) => {
     resume = resolve;
@@ -344,7 +389,16 @@ try {
     });
   }
   await click("새로고침");
-  await page.getByRole("button", { name: "선생님 A", exact: true }).waitFor();
+  await click("선생님 A");
+  await page.getByText("첫 녹음을 올려 보세요").waitFor();
+  const beforeRoomReturn = listCalls();
+  await click("내 연습실");
+  await page.locator(".post-title:enabled").nth(19).waitFor();
+  await click("선생님 A");
+  await page.getByText("첫 녹음을 올려 보세요").waitFor();
+  await click("내 연습실");
+  await page.locator(".post-title:enabled").nth(19).waitFor();
+  assert.equal(listCalls(), beforeRoomReturn);
   await page
     .getByRole("button", { name: "공유하기", exact: true })
     .first()

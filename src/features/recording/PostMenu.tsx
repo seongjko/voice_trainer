@@ -83,7 +83,6 @@ export function PostMenu({
                 )
                   void m.run(async () => {
                     await act(p.id, "delete");
-                    m.invalidate();
                     await m.refresh();
                   });
               }}
@@ -117,7 +116,6 @@ export function Share({ model: m, post }: { model: StudioModel; post: Post }) {
         target,
       });
       if (error) throw error;
-      m.invalidate();
       await m.refresh();
       show(false);
       choose("");

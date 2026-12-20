@@ -11,6 +11,7 @@ try {
   const me = { id: "fixture", nickname: "어드민 학생", teacher: false };
   const tutor = { id: "teacher", nickname: "어드민 선생님", teacher: true };
   let active = me;
+  let lists = 0;
   const pair = {
     tutor: tutor.id,
     pupil: me.id,
@@ -49,8 +50,10 @@ try {
       data.pairs = [pair];
       return r.fulfill({ status: 204 });
     }
-    if (key === "board_page")
+    if (key === "board_page") {
+      lists++;
       return r.fulfill({ json: studioPage(data, active, req.postDataJSON()) });
+    }
     if (key === "mark_read") {
       for (const id of req.postDataJSON().items) {
         const post = data.posts.find((p) => p.id === id);
@@ -121,8 +124,10 @@ try {
   await page.locator(".classroom .item").waitFor();
   await page.getByRole("button", { name: /피드백 대기/ }).click();
   await page.locator(".classroom .post-title:enabled").waitFor();
+  const beforeBack = lists;
   await click("전체 게시글");
   await page.locator(".classroom .post-title:enabled").waitFor();
+  assert.equal(lists, beforeBack);
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     assert(
