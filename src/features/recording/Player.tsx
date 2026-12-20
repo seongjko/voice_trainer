@@ -201,7 +201,14 @@ export function Remote({
             <Play />
           )}
         </button>
-        <div className="timeline">
+        <div
+          className="timeline"
+          style={
+            pitch.visible && pitch.chart
+              ? { height: pitch.chart.lines.length * 22 }
+              : undefined
+          }
+        >
           {pitch.visible ? (
             <PitchView
               pitch={pitch}
@@ -247,7 +254,12 @@ export function Remote({
       </div>
       {pitch.visible && pitch.chart && (
         <small className="pitch-note">
-          추정 음역이에요. 반주가 섞이면 부정확할 수 있어요.
+          반주가 섞이면 음정이 다르게 표시될 수 있어요.
+        </small>
+      )}
+      {pitch.visible && pitch.unsaved && (
+        <small role="alert">
+          분석 결과를 저장하지 못했어요. 다음에 다시 분석할 수 있어요.
         </small>
       )}
       {error && <small role="alert">{error}</small>}

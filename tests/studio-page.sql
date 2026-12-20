@@ -25,6 +25,7 @@ begin
  values(pupil_id,pupil_id,true,now()-interval '2 hours',now()+interval '1 day','before') returning id into old_id;
  insert into public.posts(room,author,ready,created,expires,title)
  values(pupil_id,pupil_id,true,now(),now()+interval '1 day','after') returning id into root_id;
+ update public.posts set path=gen_random_uuid()::text||'.wav' where id=root_id;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',pupil_id)::text,true);
  execute 'set local role authenticated';
  insert into public.recording_stars values(pupil_id,old_id);
@@ -34,9 +35,17 @@ begin
  delete from public.recording_stars where recording=old_id;
  if (public.board_page(pupil_id,0,20,false,false,true)->>'total')::int<>0 then raise exception 'unstar'; end if;
  insert into public.recording_stars values(pupil_id,root_id);
+ insert into public.recording_pitch values(root_id,array[6000,0,6150]::smallint[]);
+ insert into public.recording_pitch values(root_id,array[0]::smallint[]) on conflict do nothing;
+ if (select cents[1] from public.recording_pitch where recording=root_id) is distinct from 6000 then raise exception 'pitch overwritten'; end if;
+ begin
+   update public.recording_pitch set cents=array[0]::smallint[] where recording=root_id;
+   raise exception 'pitch update allowed';
+ exception when insufficient_privilege then null; end;
  code:=public.new_recovery_code();
  note_id:=(public.compose(pupil_id,'','personal',root_id,null,null)).id;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',first_id)::text,true);
+ if exists(select from public.recording_pitch where recording=root_id) then raise exception 'private pitch leaked';end if;
  if exists(select from public.posts where id=root_id) then raise exception 'private practice leaked';end if;
  begin
    perform public.compose(link1,'','hidden',root_id,null,null);
@@ -54,6 +63,7 @@ begin
  result:=public.studio_page(pupil_id,1,1,false);
  if (result->>'total')::int<>2 or result#>>'{posts,0,id}' is distinct from old_id::text then raise exception 'pagination';end if;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',first_id)::text,true);
+ if not exists(select from public.recording_pitch where recording=root_id) then raise exception 'shared pitch missing'; end if;
  if exists(select from public.recording_stars) then raise exception 'private star leaked'; end if;
  begin
    insert into public.recording_stars values(first_id,root_id);
@@ -80,6 +90,7 @@ begin
    or (select count(*) from public.post_reads where post_id in(root_id,note_id,old_id))<>1
    then raise exception 'author receipts';end if;
  perform public.post_action(root_id,'delete');
+ if exists(select from public.recording_pitch where recording=root_id) then raise exception 'deleted pitch leaked';end if;
  if exists(select from public.posts where id in(note_id,feedback_id)) then raise exception 'orphaned replies';end if;
  execute 'reset role';
  if public.reserve_recovery(login,code) is distinct from pupil_id then raise exception 'reservation';end if;

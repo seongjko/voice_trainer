@@ -25,9 +25,29 @@ try {
     title: "보컬 연습 2026. 12. 19.",
   }));
   const calls = [];
+  const pitchRows = new Map();
+  let fullDownloads = 0,
+    saves = 0;
   await page.route("**/rest/v1/**", (route) => {
     const table = new URL(route.request().url()).pathname.split("/").pop();
     calls.push(table);
+    if (table === "recording_pitch") {
+      if (route.request().method() === "POST") {
+        const { recording, cents } = route.request().postDataJSON();
+        assert(
+          cents.length && cents.length <= 1800 && cents.every(Number.isInteger),
+        );
+        pitchRows.set(recording, { cents });
+        saves++;
+        return route.fulfill({ status: 201 });
+      }
+      const id = new URL(route.request().url()).searchParams
+        .get("recording")
+        .slice(3);
+      return route.fulfill({
+        json: pitchRows.has(id) ? [pitchRows.get(id)] : [],
+      });
+    }
     if (table === "recording_stars") {
       const add = route.request().method() === "POST";
       const id = add
@@ -150,8 +170,10 @@ try {
   const ranges = [];
   await page.context().route("**/functions/v1/vocal-audio**", async (route) => {
     const headers = await route.request().allHeaders();
-    if (!headers.range)
+    if (!headers.range) {
+      fullDownloads++;
       return route.fulfill({ body: wav, contentType: "audio/wav" });
+    }
     assert.equal(headers.authorization, "Bearer local");
     const start = Number(/^bytes=(\d+)-/.exec(headers.range)[1]);
     ranges.push(start);
@@ -168,7 +190,22 @@ try {
     });
   });
   const first = page.locator(".item").first();
+  const saved = page.waitForResponse(
+    (r) =>
+      r.url().includes("/recording_pitch") && r.request().method() === "POST",
+  );
   await first.getByText("음정", { exact: true }).click();
+  await first.locator(".pitch-plot").waitFor();
+  await saved;
+  assert.equal(fullDownloads, 1);
+  await page.reload();
+  await first.getByText("음정", { exact: true }).click();
+  await first.locator(".pitch-plot").waitFor();
+  assert.equal(fullDownloads, 1);
+  assert.equal(saves, 1);
+  const labels = await first.locator(".pitch-line span").allTextContents();
+  assert(labels.includes("도") && labels.includes("도♯"));
+  assert.doesNotMatch(await first.innerText(), /최저|최고/);
   await first.locator(".pitch-plot").waitFor();
   await first.getByLabel("재생 위치").fill("8");
   await first.getByText("00:08").waitFor();

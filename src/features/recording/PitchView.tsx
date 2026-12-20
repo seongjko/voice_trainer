@@ -1,30 +1,40 @@
 import { useEffect, useMemo, useState } from "react";
 import { download } from "../../services/audio";
 import { WAVE_SAMPLE_RATE } from "../../config";
+import { loadPitch, savePitch, type Notes } from "../../services/pitch";
 import { noteName } from "./pitch";
 
-type Notes = (number | null)[];
 function graph(notes: Notes) {
   const voiced = notes.filter((n) => n !== null);
   if (!voiced.length) return;
-  const low = Math.min(...voiced),
-    high = Math.max(...voiced);
-  const range = Math.max(6, high - low);
+  const low = Math.floor(Math.min(...voiced)),
+    high = Math.ceil(Math.max(...voiced));
+  const step = Math.max(1, Math.ceil((high - low) / 12));
+  const intervals = Math.max(4, Math.ceil((high - low) / step));
+  const top = high + Math.floor((intervals * step - (high - low)) / 2);
+  const yAt = (midi: number) =>
+    (100 * (top + 0.5 * step - midi)) / ((intervals + 1) * step);
+  const lines = Array.from({ length: intervals + 1 }, (_, i) => {
+    const midi = top - i * step;
+    return { midi, y: yAt(midi) };
+  });
   let path = "";
   notes.forEach((n, i) => {
     if (n === null) return;
     const x = ((i + 0.5) * 1000) / notes.length,
-      y = 50 - (80 * (n - (high + low) / 2)) / range;
+      y = yAt(n);
     path +=
       (notes[i - 1] == null ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1);
   });
-  return { path, low, high };
+  return { path, lines, showOctaves: intervals * step >= 12 };
 }
 
 export function usePitch(id: string, blob?: Blob) {
   const [visible, show] = useState(false);
   const [notes, setNotes] = useState<Notes>();
+  const [attempt, retry] = useState(0);
   const [failed, fail] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
   useEffect(() => {
     if (!visible || notes) return;
     const controller = new AbortController();
@@ -32,6 +42,12 @@ export function usePitch(id: string, blob?: Blob) {
     let worker: Worker | undefined;
     fail(false);
     async function analyze() {
+      const cached = await loadPitch(id, signal);
+      signal.throwIfAborted();
+      if (cached) {
+        setNotes(cached);
+        return;
+      }
       const file = blob ?? (await download(id, signal));
       const bytes = await file.arrayBuffer();
       signal.throwIfAborted();
@@ -44,7 +60,9 @@ export function usePitch(id: string, blob?: Blob) {
       worker = new Worker(new URL("./pitch.worker.ts", import.meta.url), {
         type: "module",
       });
-      worker.onmessage = ({ data }) => {
+      worker.onmessage = ({ data }: MessageEvent<Notes>) => {
+        if (signal.aborted) return;
+        void savePitch(id, data).catch(() => setUnsaved(true));
         setNotes(data);
         worker?.terminate();
       };
@@ -64,7 +82,7 @@ export function usePitch(id: string, blob?: Blob) {
       controller.abort();
       worker?.terminate();
     };
-  }, [visible, id, notes, blob]);
+  }, [visible, id, notes, blob, attempt]);
   const chart = useMemo(() => notes && graph(notes), [notes]);
   const message = failed
     ? "분석 실패 · 음정을 다시 선택해 주세요"
@@ -73,7 +91,11 @@ export function usePitch(id: string, blob?: Blob) {
       : !chart
         ? "뚜렷한 음을 찾지 못했어요"
         : "";
-  return { visible, show, chart, message, notes };
+  function select(next: boolean) {
+    if (next && visible && failed) retry((n) => n + 1);
+    show(next);
+  }
+  return { visible, show: select, chart, message, notes, unsaved };
 }
 
 export function PitchView({
@@ -88,17 +110,33 @@ export function PitchView({
   const current = notes[Math.floor(progress * notes.length)];
   return (
     <>
-      <div className="pitch-legend">
-        <span>최저 {noteName(chart.low)}</span>
-        <b>{current != null && progress > 0 ? noteName(current) : "—"}</b>
-        <span>최고 {noteName(chart.high)}</span>
-      </div>
+      {chart.lines.map(({ midi, y }) => (
+        <div
+          key={midi}
+          className={
+            "pitch-line" +
+            (current != null && progress > 0 && Math.round(current) === midi
+              ? " active"
+              : "")
+          }
+          style={{ top: y + "%" }}
+        >
+          <span>
+            {noteName(midi)}
+            {chart.showOctaves && <sub>{Math.floor(midi / 12) - 2}</sub>}
+          </span>
+        </div>
+      ))}
       <svg
         className="pitch-plot"
         viewBox="0 0 1000 100"
         preserveAspectRatio="none"
         role="img"
-        aria-label="시간별 음높이"
+        aria-label={
+          current != null && progress > 0
+            ? "현재 음정 " + noteName(current)
+            : "시간별 음높이"
+        }
       >
         <path
           d={chart.path}

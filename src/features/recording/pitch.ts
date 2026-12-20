@@ -24,7 +24,9 @@ export function trackPitch(samples: Float32Array, rate: number) {
         c = difference[lag];
       if (b < 0.15 && b < a && b <= c) {
         const period = lag - 1 + (a - c) / (2 * (a + c - 2 * b));
-        return 69 + 12 * Math.log2(rate / period / 440);
+        return (
+          Math.round(100 * (69 + 12 * Math.log2(rate / period / 440))) / 100
+        );
       }
     }
     return null;
@@ -52,11 +54,18 @@ export function trackPitch(samples: Float32Array, rate: number) {
 }
 
 export function noteName(value: number) {
-  const midi = Math.round(value);
-  return (
-    ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"][
-      midi % 12
-    ] +
-    (Math.floor(midi / 12) - 1)
-  );
+  return [
+    "도",
+    "도♯",
+    "레",
+    "레♯",
+    "미",
+    "파",
+    "파♯",
+    "솔",
+    "솔♯",
+    "라",
+    "라♯",
+    "시",
+  ][Math.round(value) % 12];
 }

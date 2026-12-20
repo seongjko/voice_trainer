@@ -156,32 +156,42 @@ audio:not(.deck audio) {
   flex-direction: column;
   justify-content: center;
 }
-.pitch-legend {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  gap: 3px;
-  color: var(--muted);
-  flex-wrap: wrap;
+
+.pitch .timeline:has(.pitch-plot) {
+  margin-left: 38px;
 }
-.pitch-legend b {
-  color: var(--hot);
+.pitch-line {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid #dfdcd4;
+  color: var(--muted);
+}
+.pitch-line span {
+  position: absolute;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pitch-line.active {
+  color: var(--green);
+  border-color: #8ab8a9;
 }
 .pitch-plot {
+  position: relative;
   width: 100%;
-  height: 70px;
+  height: 100%;
   color: var(--green);
-  background: repeating-linear-gradient(
-    transparent 0 16px,
-    var(--line) 16px 17px
-  );
-}
-.pitch .timeline input {
-  top: auto;
-  height: 70px;
 }
 .pitch .timeline input::-webkit-slider-thumb {
-  height: 70px;
+  height: 100%;
+}
+.pitch .timeline input::-moz-range-thumb {
+  height: 100%;
+  width: 3px;
+  background: var(--accent);
+  border: none;
 }
 .pitch-note {
   display: block;

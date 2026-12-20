@@ -6,10 +6,11 @@ const tone = (hz) =>
     (_, i) => 0.4 * Math.sin((2 * Math.PI * i * hz) / 12000),
   );
 for (const [hz, name] of [
-  [110, "A2"],
-  [261.63, "C4"],
-  [440, "A4"],
-  [783.99, "G5"],
+  [110, "라"],
+  [261.63, "도"],
+  [369.99, "파♯"],
+  [440, "라"],
+  [783.99, "솔"],
 ]) {
   const notes = trackPitch(tone(hz), 12000);
   assert(

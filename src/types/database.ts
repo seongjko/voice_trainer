@@ -281,6 +281,30 @@ export type Database = {
         }
         Relationships: []
       }
+      recording_pitch: {
+        Row: {
+          cents: number[]
+          recording: string
+        }
+        ComputedFields: never
+        Insert: {
+          cents: number[]
+          recording: string
+        }
+        Update: {
+          cents?: number[]
+          recording?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recording_pitch_recording_fkey"
+            columns: ["recording"]
+            isOneToOne: true
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recording_stars: {
         Row: {
           owner: string
