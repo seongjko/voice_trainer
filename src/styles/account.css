@@ -99,8 +99,7 @@ header .logo {
   border: 2px solid white;
   padding: 1px 4px;
 }
-.contacts,
-.backup {
+.contacts {
   position: absolute;
   background: white;
   z-index: 8;
@@ -231,8 +230,7 @@ header .logo {
   .identity strong {
     max-width: 48px;
   }
-  .contacts,
-  .backup {
+  .contacts {
     padding: 14px;
   }
 }
@@ -414,8 +412,26 @@ header .logo {
 .push-hours [role="status"] {
   color: var(--green);
 }
-@media (max-width: 380px) {
-  .push-fields:has(input[type="date"]) {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.backup {
+  padding: 24px;
+}
+.backup h3,
+.recovery-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.recovery-link {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  margin: -12px 0 22px;
+}
+.recovery-link svg,
+.backup h3 svg {
+  color: var(--green);
+}
+.recovery-link svg:last-child {
+  margin-left: auto;
 }

@@ -31,8 +31,8 @@ begin
  exception when check_violation then null;end;
  execute 'reset role';
  if vocal_push.cutoff(tutor_id,'2026-12-20 10:00+09') is distinct from '2026-12-20 12:00+09'::timestamptz
- or vocal_push.cutoff(tutor_id,'2026-12-27 10:00+09') is not null
- or vocal_push.cutoff(tutor_id,'2026-12-13 10:00+09') is not null then raise exception 'custom schedule';end if;
+ or vocal_push.cutoff(tutor_id,'2026-12-27 10:00+09') is distinct from '2026-12-27 12:00+09'::timestamptz
+ or vocal_push.cutoff(tutor_id,'2026-12-13 10:00+09') is distinct from '2026-12-13 12:00+09'::timestamptz then raise exception 'custom schedule';end if;
  perform public.push_device('enable','https://web.push.apple.com/fixture',
   jsonb_build_object('p256dh','B'||repeat('a',86),'auth',repeat('a',22)));
  insert into public.posts(room,author,ready,expires,title) values(link,pupil_id,false,now()+interval '1 hour','practice') returning id into item;

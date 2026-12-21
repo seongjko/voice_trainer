@@ -6,9 +6,32 @@ const browser = await chromium.launch({
     process.env.CHROME || (process.env.CI ? undefined : "/usr/bin/chromium"),
 });
 try {
-  for (const platform of ["android", "ios", "safari"]) {
+  for (const platform of [
+    "android",
+    "ios",
+    "safari",
+    "oldChrome",
+    "oldSafari",
+  ]) {
+    const android = platform === "android" || platform === "oldChrome";
+    const device = devices[android ? "Pixel 7" : "iPhone 13"];
+    const userAgent = android
+      ? device.userAgent.replace(
+          /Chrome\/\d+/,
+          platform === "oldChrome" ? "Chrome/149" : "Chrome/150",
+        )
+      : device.userAgent.replace(
+          /Version\/[\d.]+/,
+          "Version/" +
+            (platform === "oldSafari"
+              ? "16.3"
+              : platform === "safari"
+                ? "26.0"
+                : "18.1"),
+        );
     const page = await browser.newPage({
-      ...devices[platform === "android" ? "Pixel 7" : "iPhone 13"],
+      ...device,
+      userAgent,
       locale: "ko-KR",
     });
     page.setDefaultTimeout(5000);
@@ -68,6 +91,8 @@ try {
         if (operation !== "status") enabled = operation === "enable";
         return r.fulfill({ json: enabled });
       }
+      if (key === "new_recovery_code")
+        return r.fulfill({ json: "a".repeat(32) });
       if (key === "push_position") return r.fulfill({ json: 0 });
       return r.fulfill({ json: [] });
     });
@@ -127,11 +152,34 @@ try {
     const dialog = page.getByRole("dialog");
     await dialog
       .getByRole("button", {
-        name: platform === "android" ? "안드로이드" : "iOS",
+        name: android ? "안드로이드" : "iOS",
         pressed: true,
       })
       .waitFor();
+    const guide = await dialog.locator(".push-guide").innerText();
+    if (platform === "oldChrome") {
+      assert.match(guide, /Chrome 149/);
+      assert.match(guide, /홈 화면에 추가/);
+      assert.doesNotMatch(guide, /설치 및 바로가기 만들기/);
+      await page.close();
+      continue;
+    }
+    if (platform === "oldSafari") {
+      await dialog.getByText(/웹 푸시를 받으려면 iOS/).waitFor();
+      assert.equal(
+        await dialog.getByRole("button", { name: "알림 받기" }).count(),
+        0,
+      );
+      await page.close();
+      continue;
+    }
+    if (platform === "android") {
+      assert.match(guide, /Chrome 150/);
+      assert.match(guide, /설치 및 바로가기 만들기/);
+    }
+    if (platform === "ios") assert.doesNotMatch(guide, /웹 앱으로 열기/);
     if (platform === "safari") {
+      assert.match(guide, /웹 앱으로 열기/);
       await dialog.getByText(/홈 화면에 추가한 뒤/).waitFor();
       assert.equal(
         await dialog.getByRole("button", { name: "알림 받기" }).count(),
@@ -161,6 +209,15 @@ try {
               imgs.length === 2 && imgs.every((i) => i.naturalWidth > 0),
           ),
       );
+    assert.equal(await page.locator("header .lucide-key-round").count(), 0);
+    await click("비밀번호 복구 코드");
+    page.once("dialog", (d) => d.accept());
+    await click("새 복구 코드 발급");
+    await dialog.locator("code").waitFor();
+    await click("닫기 (다시 표시되지 않음)");
+    await click("비밀번호 복구 코드");
+    assert.equal(await dialog.locator("code").count(), 0);
+    await click("닫기");
     if (await dialog.getByText(/서버 알림 설정/).count()) {
       await page.close();
       continue;
@@ -181,20 +238,14 @@ try {
       await dialog.getByRole("button", { name: "시간 저장" }).isDisabled(),
     );
     await dialog.getByLabel("종료 시간").fill("17:00");
-    await dialog.getByLabel("시작일").fill("2027-03-02");
-    await dialog.getByLabel("종료일").fill("2027-03-01");
-    assert(
-      await dialog.getByRole("button", { name: "시간 저장" }).isDisabled(),
-    );
-    await dialog.getByLabel("종료일").fill("2027-03-31");
+    assert.equal(await dialog.locator("input[type=date]").count(), 0);
+    assert.doesNotMatch(await dialog.innerText(), /시작일|종료일/);
     await click("시간 저장");
     await dialog.getByText("모든 기기에 저장했어요.").waitFor();
     assert.deepEqual(schedule, {
       weekdays: [1, 2, 3, 4, 5, 6],
       starts: 630,
       ends: 1020,
-      first_day: "2027-03-02",
-      last_day: "2027-03-31",
     });
     await dialog
       .locator(".push-hours")
@@ -205,7 +256,7 @@ try {
     await click("설정 닫기");
     await click("설정");
     await dialog.getByText(/10:30 – 17:00/).click();
-    assert.equal(await dialog.getByLabel("종료일").inputValue(), "2027-03-31");
+    assert.equal(await dialog.getByLabel("종료 시간").inputValue(), "17:00");
     await click("기본값 복원");
     assert.equal(await dialog.getByLabel("시작 시간").inputValue(), "09:00");
     await click("알림 끄기");

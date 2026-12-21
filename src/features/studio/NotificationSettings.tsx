@@ -1,21 +1,32 @@
+import Recovery from "../auth/Recovery";
+import { installGuide } from "./installGuide";
 import { PushSchedule } from "./PushSchedule";
 import { useEffect, useState } from "react";
-import { Bell, Settings, X, Share, EllipsisVertical } from "lucide-react";
+import {
+  Bell,
+  Settings,
+  X,
+  Share,
+  EllipsisVertical,
+  KeyRound,
+  ChevronRight,
+} from "lucide-react";
 import { Dialog } from "../recording/Dialog";
 import { db } from "../../api";
 
-const ios =
-  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const { ios, embedded, chrome, safari, major, unsupported } = installGuide(
+  navigator.userAgent,
+  navigator.platform,
+  navigator.maxTouchPoints,
+);
 const installed =
   matchMedia("(display-mode: standalone)").matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone;
-const embedded = /KAKAOTALK|Instagram|FBAN|FBAV|; wv\)/i.test(
-  navigator.userAgent,
-);
 const key = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
 
 function blocker() {
+  if (unsupported)
+    return "웹 푸시를 받으려면 iOS 16.4 이상으로 업데이트해 주세요.";
   if (embedded)
     return ios
       ? "Safari에서 열고 홈 화면에 추가해 주세요."
@@ -70,12 +81,22 @@ function Guide() {
         {apple ? (
           <>
             <li>
-              iOS 16.4 이상에서 <b>Safari</b>로 Vocalog를 열어요. 카카오톡
-              안에서 열었다면 Safari로 이동하세요.
+              {unsupported
+                ? "먼저 iOS를 16.4 이상으로 업데이트하세요. "
+                : "iOS 16.4 이상에서 "}
+              <b>{safari ? "Safari " + safari : "Safari"}</b>로 Vocalog를
+              열어요.{" "}
+              {ios &&
+                !safari &&
+                !installed &&
+                "지금 사용 중인 브라우저에서 공유 메뉴가 보이지 않으면 주소를 복사해 Safari로 이동하세요."}
             </li>
             <li>
-              <Share /> 공유 → <b>홈 화면에 추가</b> → 추가를 눌러요. ‘웹 앱으로
-              열기’가 보이면 켜 주세요.
+              {(!major || major >= 26) &&
+                "도구 막대에 공유 버튼이 없으면 더 보기(…)를 누르세요. "}
+              <Share /> 공유 → <b>홈 화면에 추가</b>를 선택하세요.{" "}
+              {(!major || major >= 26) && "‘웹 앱으로 열기’가 보이면 켜고 "}
+              <b>추가</b>를 누르세요.
             </li>
             <li>
               홈 화면의 <b>Vocalog</b> 아이콘을 눌러 로그인하세요.
@@ -84,12 +105,22 @@ function Guide() {
         ) : (
           <>
             <li>
-              <b>Chrome</b>에서 Vocalog를 열고 로그인하세요. 카카오톡 안에서
-              열었다면 Chrome으로 이동하세요.
+              <b>{chrome ? "Chrome " + chrome : "Chrome"}</b>에서 Vocalog를 열고
+              로그인하세요. 설치 없이도 알림을 받을 수 있어요.
             </li>
             <li>
-              설치하려면 <EllipsisVertical /> 메뉴 → <b>홈 화면에 추가</b> → 앱
-              설치를 눌러요. 설치 없이도 알림을 받을 수 있어요.
+              설치하려면 <EllipsisVertical /> 더보기 →{" "}
+              {chrome && chrome < 150 ? (
+                <>
+                  <b>홈 화면에 추가</b> → 앱 설치를 누르세요. ‘앱 설치’가 바로
+                  보이면 선택하세요.
+                </>
+              ) : (
+                <>
+                  <b>설치 및 바로가기 만들기</b> → 설치를 누르세요. 메뉴 이름이
+                  다르면 ‘홈 화면에 추가’ → ‘앱 설치’를 선택하세요.
+                </>
+              )}
             </li>
           </>
         )}
@@ -119,7 +150,15 @@ function Guide() {
     </section>
   );
 }
-function Panel({ close, teacher }: { close: () => void; teacher: boolean }) {
+function Panel({
+  close,
+  teacher,
+  recover,
+}: {
+  close: () => void;
+  teacher: boolean;
+  recover: () => void;
+}) {
   const [busy, wait] = useState(true),
     [on, set] = useState(false),
     [error, warn] = useState("");
@@ -213,30 +252,55 @@ function Panel({ close, teacher }: { close: () => void; teacher: boolean }) {
           {error && <p role="alert">{error}</p>}
         </section>
         <PushSchedule />
+        <button className="recovery-link" onClick={recover}>
+          <KeyRound />
+          비밀번호 복구 코드
+          <ChevronRight />
+        </button>
         <Guide />
       </div>
     </Dialog>
   );
 }
 export function NotificationSettings({
+  initial,
   teacher,
   disabled,
 }: {
   teacher: boolean;
   disabled: boolean;
+  initial: string;
 }) {
-  const [open, show] = useState(false);
+  const [page, show] = useState<"closed" | "settings" | "recovery">(
+    initial ? "recovery" : "closed",
+  );
+  const [code, clear] = useState(initial);
   return (
     <>
       <button
         title="설정"
         aria-label="설정"
         disabled={disabled}
-        onClick={() => show(true)}
+        onClick={() => show("settings")}
       >
         <Settings />
       </button>
-      {open && <Panel teacher={teacher} close={() => show(false)} />}
+      {page === "settings" && (
+        <Panel
+          teacher={teacher}
+          close={() => show("closed")}
+          recover={() => show("recovery")}
+        />
+      )}
+      {page === "recovery" && (
+        <Recovery
+          initial={code}
+          close={() => {
+            show(code ? "closed" : "settings");
+            clear("");
+          }}
+        />
+      )}
     </>
   );
 }

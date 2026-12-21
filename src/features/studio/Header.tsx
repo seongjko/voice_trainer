@@ -5,7 +5,6 @@ import { UserRound, ArrowLeftRight, GraduationCap, LogOut } from "lucide-react";
 import { Logo } from "../../Logo";
 import { operatorProfile, db } from "../../api";
 import { ADMIN_ALIAS } from "../../config";
-import Recovery from "../auth/Recovery";
 export function Header({ model }: { model: StudioModel }) {
   const { me, initialCode, edit, busy, wait, run, onMode } = model;
   return (
@@ -45,8 +44,11 @@ export function Header({ model }: { model: StudioModel }) {
             </div>
           </div>
         )}
-        <NotificationSettings teacher={me.teacher} disabled={busy || !!edit} />
-        <Recovery initial={initialCode} />
+        <NotificationSettings
+          initial={initialCode}
+          teacher={me.teacher}
+          disabled={busy || !!edit}
+        />
         <button
           disabled={!!edit}
           aria-label="로그아웃"

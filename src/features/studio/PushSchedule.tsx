@@ -4,13 +4,11 @@ import { db } from "../../api";
 import type { Tables } from "../../types/database";
 import { PUSH_WEEKDAYS } from "../../config";
 
-type Schedule = Omit<Tables<"push_schedules">, "owner">;
+type Schedule = Pick<Tables<"push_schedules">, "weekdays" | "starts" | "ends">;
 const standard: Schedule = {
   weekdays: [1, 2, 3, 4, 5],
   starts: 540,
   ends: 1080,
-  first_day: null,
-  last_day: null,
 };
 function time(n: number) {
   return (
@@ -44,7 +42,7 @@ export function PushSchedule() {
     async function load() {
       const { data, error } = await db
         .from("push_schedules")
-        .select("weekdays,starts,ends,first_day,last_day")
+        .select("weekdays,starts,ends")
         .abortSignal(controller.signal)
         .maybeSingle();
       if (controller.signal.aborted) return;
@@ -67,9 +65,7 @@ export function PushSchedule() {
     ? "요일을 하나 이상 선택해 주세요."
     : !(draft.starts < draft.ends)
       ? "종료 시간을 시작 시간보다 늦게 선택해 주세요."
-      : draft.first_day && draft.last_day && draft.first_day > draft.last_day
-        ? "종료일은 시작일과 같거나 이후여야 해요."
-        : "";
+      : "";
   async function save() {
     if (!saved || working || invalid) return;
     wait(true);
@@ -166,29 +162,8 @@ export function PushSchedule() {
                 />
               </label>
             </div>
-            <div className="push-fields">
-              <label>
-                시작일 · 선택
-                <input
-                  type="date"
-                  value={draft.first_day ?? ""}
-                  onChange={(e) =>
-                    change({ first_day: e.target.value || null })
-                  }
-                />
-              </label>
-              <label>
-                종료일 · 선택
-                <input
-                  type="date"
-                  value={draft.last_day ?? ""}
-                  onChange={(e) => change({ last_day: e.target.value || null })}
-                />
-              </label>
-            </div>
             <small>
-              한국 시간 기준 · 대한민국 공휴일과 대체공휴일은 제외해요. 날짜를
-              비우면 기간 제한이 없어요.
+              한국 시간 기준 · 대한민국 공휴일과 대체공휴일은 제외해요.
             </small>
             <small>
               정한 시간 밖에는 푸시를 보내지 않아요. 앱에서 새 소식을 확인할 수
