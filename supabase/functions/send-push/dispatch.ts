@@ -51,10 +51,12 @@ async function deliver(
 }
 export async function dispatch(req: Request, clock: () => number = Date.now) {
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const token = Deno.env.get("WEB_PUSH_DISPATCH");
   if (
     req.method !== "POST" ||
     !service ||
-    req.headers.get("authorization") !== "Bearer " + service
+    !token ||
+    req.headers.get("x-vocal-push") !== token
   )
     return new Response(null, { status: 403 });
   const publicKey = Deno.env.get("WEB_PUSH_PUBLIC_KEY"),

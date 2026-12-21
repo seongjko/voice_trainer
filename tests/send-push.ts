@@ -13,6 +13,7 @@ Deno.test(
     Deno.env.set("WEB_PUSH_SUBJECT", "https://example.com");
     Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "fixture");
     Deno.env.set("SUPABASE_URL", "https://db.invalid");
+    Deno.env.set("WEB_PUSH_DISPATCH", "scheduler");
     const original = fetch;
     const rows = [
       "https://fcm.googleapis.com/fcm/send/fixture",
@@ -49,7 +50,7 @@ Deno.test(
     try {
       const req = new Request("https://example.com", {
         method: "POST",
-        headers: { authorization: "Bearer fixture" },
+        headers: { "x-vocal-push": "scheduler" },
       });
       assert.equal(
         (await dispatch(new Request("https://example.com"))).status,

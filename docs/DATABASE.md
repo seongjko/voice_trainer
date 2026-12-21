@@ -42,7 +42,7 @@ mark_pitch는 기존 compose와 classify_post의 공유 및 역할 검사를 사
 ## 웹 푸시 배포
 
 1. 최초 1회 web-push의 generateVAPIDKeys()로 키 쌍을 생성해 안전하게 보관한다. 재배포 시 같은 키를 사용한다. 비밀 키를 콘솔, 소스, VITE 변수에 넣지 않는다.
-2. Supabase Edge Function에 WEB_PUSH_PUBLIC_KEY, WEB_PUSH_PRIVATE_KEY, WEB_PUSH_SUBJECT를 설정한다. subject는 서비스의 외부 HTTPS 주소를 쓴다. 기존 Vault의 vocal_url과 vocal_service가 이 프로젝트 URL 및 SUPABASE_SERVICE_ROLE_KEY와 일치해야 한다.
+2. Supabase Edge Function에 WEB_PUSH_PUBLIC_KEY, WEB_PUSH_PRIVATE_KEY, WEB_PUSH_SUBJECT를 설정한다. subject는 서비스의 외부 HTTPS 주소를 쓴다. Vault의 vocal_url은 프로젝트 URL이다. 20270101000000_push_dispatch 적용 후 Vault의 vocal_push_dispatch 값을 발송 함수의 WEB_PUSH_DISPATCH 비밀에 등록한다. 이 값은 예약 발송에만 사용한다.
 3. pitch_marks 이후 20261230000000_web_push.sql을 적용하고 send-push 함수를 배포한다. verify_jwt 설정과 별도로 함수가 서버 전용 인증값을 검사한다. Vercel의 VITE_WEB_PUSH_PUBLIC_KEY에 위 공개 키를 지정하고 웹앱을 빌드한다.
 4. vocal_push.devices는 세션에 연결되고 세션 삭제 시 함께 삭제된다. vocal_push.jobs는 알림을 받을 기기가 있을 때만 생성한다. 매분 vocal-web-push 작업이 대기 건이 있을 때만 서버 함수를 호출한다. 한 번에 30건, 2분 간격 최대 4회 시도한다. 생성 후 1시간이 지나면 폐기한다. 404 및 410 응답은 해당 구독을 삭제한다.
 
