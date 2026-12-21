@@ -416,22 +416,22 @@ header .logo {
   padding: 24px;
 }
 .backup h3,
-.recovery-link {
+.account-action {
   display: flex;
   align-items: center;
   gap: 9px;
 }
-.recovery-link {
+.account-action {
   width: 100%;
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 15px;
   margin: -12px 0 22px;
 }
-.recovery-link svg,
+.account-action svg,
 .backup h3 svg {
   color: var(--green);
 }
-.recovery-link svg:last-child {
+.account-action svg:last-child {
   margin-left: auto;
 }

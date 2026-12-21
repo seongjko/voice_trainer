@@ -35,6 +35,7 @@ try {
   assert.equal(code.length, 32);
   console.log("Immediate signup ok");
   await click("닫기 (다시 표시되지 않음)");
+  await click("설정");
   await click("로그아웃");
   await click("비밀번호를 잊으셨나요?");
   await fill("email", email);

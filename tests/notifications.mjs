@@ -148,6 +148,7 @@ try {
       await page
         .locator("header")
         .screenshot({ path: "public/guide/settings.png" });
+    assert.equal(await page.getByRole("button", { name: "로그아웃" }).count(), 0);
     await click("설정");
     const dialog = page.getByRole("dialog");
     await dialog
@@ -267,6 +268,10 @@ try {
       () => (location.hash = "recording=practice&board=board"),
     );
     await page.locator(".recording.opened").waitFor();
+    await page.route("**/auth/v1/logout**", (r) => r.fulfill({ status: 204 }));
+    await click("설정");
+    await click("로그아웃");
+    await page.getByRole("heading", { name: "로그인" }).waitFor();
     await page.close();
   }
   console.log("notification settings and links ok");

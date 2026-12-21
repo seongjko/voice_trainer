@@ -1,9 +1,9 @@
 import { NotificationSettings } from "./NotificationSettings";
 import { Connections } from "../connections/Connections";
 import type { StudioModel } from "../studio/useStudio";
-import { UserRound, ArrowLeftRight, GraduationCap, LogOut } from "lucide-react";
+import { UserRound, ArrowLeftRight, GraduationCap } from "lucide-react";
 import { Logo } from "../../Logo";
-import { operatorProfile, db } from "../../api";
+import { operatorProfile } from "../../api";
 import { ADMIN_ALIAS } from "../../config";
 export function Header({ model }: { model: StudioModel }) {
   const { me, initialCode, edit, busy, wait, run, onMode } = model;
@@ -49,19 +49,6 @@ export function Header({ model }: { model: StudioModel }) {
           teacher={me.teacher}
           disabled={busy || !!edit}
         />
-        <button
-          disabled={!!edit}
-          aria-label="로그아웃"
-          title="로그아웃"
-          onClick={() =>
-            run(async () => {
-              const r = await db.auth.signOut({ scope: "local" });
-              if (r.error) throw r.error;
-            })
-          }
-        >
-          <LogOut />
-        </button>
       </div>
     </header>
   );

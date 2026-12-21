@@ -9,6 +9,7 @@ import {
   Share,
   EllipsisVertical,
   KeyRound,
+  LogOut,
   ChevronRight,
 } from "lucide-react";
 import { Dialog } from "../recording/Dialog";
@@ -162,6 +163,19 @@ function Panel({
   const [busy, wait] = useState(true),
     [on, set] = useState(false),
     [error, warn] = useState("");
+  const [leaving, setLeaving] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+  async function logout() {
+    setLeaving(true);
+    setLogoutFailed(false);
+    try {
+      const result = await db.auth.signOut({ scope: "local" });
+      if (result.error) throw result.error;
+    } catch {
+      setLogoutFailed(true);
+      setLeaving(false);
+    }
+  }
   const blocked = blocker();
   useEffect(() => {
     let cancelled = false;
@@ -252,11 +266,16 @@ function Panel({
           {error && <p role="alert">{error}</p>}
         </section>
         <PushSchedule />
-        <button className="recovery-link" onClick={recover}>
+        <button className="account-action" onClick={recover}>
           <KeyRound />
           비밀번호 복구 코드
           <ChevronRight />
         </button>
+        <button className="account-action" disabled={leaving} onClick={logout}>
+          <LogOut />
+          {leaving ? "로그아웃 중…" : "로그아웃"}
+        </button>
+        {logoutFailed && <p role="alert">로그아웃하지 못했어요. 다시 시도해 주세요.</p>}
         <Guide />
       </div>
     </Dialog>

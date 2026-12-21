@@ -34,6 +34,7 @@ try {
       .getByText(teacher ? "선생님 모드" : "학생 모드", { exact: true })
       .waitFor();
   }
+  await page.getByRole("button", { name: "설정", exact: true }).click();
   await page.getByRole("button", { name: "로그아웃" }).click();
   await page.getByRole("heading", { name: "로그인" }).waitFor();
   console.log("Mode switch, reload, and logout passed");
