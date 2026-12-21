@@ -303,6 +303,42 @@ export type Database = {
         }
         Relationships: []
       }
+      push_schedules: {
+        Row: {
+          ends: number
+          first_day: string | null
+          last_day: string | null
+          owner: string
+          starts: number
+          weekdays: number[]
+        }
+        ComputedFields: never
+        Insert: {
+          ends?: number
+          first_day?: string | null
+          last_day?: string | null
+          owner?: string
+          starts?: number
+          weekdays?: number[]
+        }
+        Update: {
+          ends?: number
+          first_day?: string | null
+          last_day?: string | null
+          owner?: string
+          starts?: number
+          weekdays?: number[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_schedules_owner_fkey"
+            columns: ["owner"]
+            isOneToOne: true
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recording_pitch: {
         Row: {
           cents: number[]
@@ -490,6 +526,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           board: string
+          cutoff: string
           endpoint: string
           job: string
           keys: Json

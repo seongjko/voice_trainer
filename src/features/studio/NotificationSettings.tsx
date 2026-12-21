@@ -1,3 +1,4 @@
+import { PushSchedule } from "./PushSchedule";
 import { useEffect, useState } from "react";
 import { Bell, Settings, X, Share, EllipsisVertical } from "lucide-react";
 import { Dialog } from "../recording/Dialog";
@@ -211,6 +212,7 @@ function Panel({ close, teacher }: { close: () => void; teacher: boolean }) {
           )}
           {error && <p role="alert">{error}</p>}
         </section>
+        <PushSchedule />
         <Guide />
       </div>
     </Dialog>

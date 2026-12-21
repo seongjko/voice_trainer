@@ -45,3 +45,11 @@ mark_pitch는 기존 compose와 classify_post의 공유 및 역할 검사를 사
 2. Supabase Edge Function에 WEB_PUSH_PUBLIC_KEY, WEB_PUSH_PRIVATE_KEY, WEB_PUSH_SUBJECT를 설정한다. subject는 서비스의 외부 HTTPS 주소를 쓴다. 기존 Vault의 vocal_url과 vocal_service가 이 프로젝트 URL 및 SUPABASE_SERVICE_ROLE_KEY와 일치해야 한다.
 3. pitch_marks 이후 20261230000000_web_push.sql을 적용하고 send-push 함수를 배포한다. verify_jwt 설정과 별도로 함수가 서버 전용 인증값을 검사한다. Vercel의 VITE_WEB_PUSH_PUBLIC_KEY에 위 공개 키를 지정하고 웹앱을 빌드한다.
 4. vocal_push.devices는 세션에 연결되고 세션 삭제 시 함께 삭제된다. vocal_push.jobs는 알림을 받을 기기가 있을 때만 생성한다. 매분 vocal-web-push 작업이 대기 건이 있을 때만 서버 함수를 호출한다. 한 번에 30건, 2분 간격 최대 4회 시도한다. 생성 후 1시간이 지나면 폐기한다. 404 및 410 응답은 해당 구독을 삭제한다.
+
+## 수신 일정
+
+20261230000000_web_push 다음에 20261231000000_push_schedule을 적용하고 send-push와 웹앱을 함께 갱신한다. public.push_schedules는 practice_actor()별 한 행이다. 모든 구독 기기에 같은 일정을 적용한다. weekdays는 월요일 1부터 일요일 7까지이며 starts와 ends는 한국 시간 자정 기준 분이다. 종료 시각 00:00은 해당 날짜가 끝나는 시각인 1440으로 저장한다. 시작일과 종료일은 모두 포함하고 생략한 쪽은 제한하지 않는다.
+
+claim_push는 발생 시각에 해당하는 수신 창의 종료 시각을 반환한다. 별도 설정이 없으면 월~금 09:00 이상 18:00 미만이다. 창 밖에서 발생했거나 전송 시점에 이미 창이 끝났으면 발송 없이 대기열에서 제거한다. 푸시 공급자 보관 시간은 남은 시간과 15분 중 짧은 쪽이다.
+
+대한민국 공휴일과 대체공휴일은 우주항공청 월력요항 기반 [holidays-kr](https://github.com/hyunbinseo/holidays-kr) 연도별 JSON을 사용한다. 사용자의 정보는 보내지 않는다. 전송 서버 인스턴스별로 한 시간 캐시하며 조회 실패 시 기존 캐시 또는 2026~2027년 내장 자료를 쓴다. 해당 연도 자료가 전혀 없으면 푸시를 보류하고 대기열 재시도 규칙을 따른다. 임시공휴일은 원본에 반영된 뒤 갱신된다.

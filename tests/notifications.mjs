@@ -30,7 +30,8 @@ try {
       path: "practice.wav",
       seconds: 10,
     };
-    let enabled = false;
+    let enabled = false,
+      schedule;
     await page.route("**/auth/v1/token**", (r) =>
       r.fulfill({
         json: {
@@ -44,6 +45,13 @@ try {
     await page.route("**/rest/v1/**", (r) => {
       const req = r.request(),
         key = new URL(req.url()).pathname.split("/").pop();
+      if (key === "push_schedules") {
+        if (req.method() === "POST") {
+          schedule = req.postDataJSON();
+          return r.fulfill({ status: 201 });
+        }
+        return r.fulfill({ json: schedule ? [schedule] : [] });
+      }
       if (key === "board_page")
         return r.fulfill({
           json: studioPage(
@@ -161,11 +169,45 @@ try {
     await dialog
       .getByText(platform === "ios" ? /설치 없이도/ : /iOS 16.4/)
       .waitFor();
+    await dialog.getByText(/월~금 09:00/).click();
+    assert.equal(
+      await dialog.locator(".push-days [aria-pressed=true]").count(),
+      5,
+    );
+    await click("토요일");
+    await dialog.getByLabel("시작 시간").fill("10:30");
+    await dialog.getByLabel("종료 시간").fill("10:00");
+    assert(
+      await dialog.getByRole("button", { name: "시간 저장" }).isDisabled(),
+    );
+    await dialog.getByLabel("종료 시간").fill("17:00");
+    await dialog.getByLabel("시작일").fill("2027-03-02");
+    await dialog.getByLabel("종료일").fill("2027-03-01");
+    assert(
+      await dialog.getByRole("button", { name: "시간 저장" }).isDisabled(),
+    );
+    await dialog.getByLabel("종료일").fill("2027-03-31");
+    await click("시간 저장");
+    await dialog.getByText("모든 기기에 저장했어요.").waitFor();
+    assert.deepEqual(schedule, {
+      weekdays: [1, 2, 3, 4, 5, 6],
+      starts: 630,
+      ends: 1020,
+      first_day: "2027-03-02",
+      last_day: "2027-03-31",
+    });
+    await dialog
+      .locator(".push-hours")
+      .screenshot({ path: "/tmp/schedule-" + platform + ".png" });
     await click("알림 받기");
     await dialog.getByText("알림 끄기").waitFor();
     assert(enabled);
     await click("설정 닫기");
     await click("설정");
+    await dialog.getByText(/10:30 – 17:00/).click();
+    assert.equal(await dialog.getByLabel("종료일").inputValue(), "2027-03-31");
+    await click("기본값 복원");
+    assert.equal(await dialog.getByLabel("시작 시간").inputValue(), "09:00");
     await click("알림 끄기");
     await dialog.getByRole("button", { name: "알림 받기" }).waitFor();
     assert(!enabled);

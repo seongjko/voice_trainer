@@ -1,6 +1,8 @@
 import webpush from "npm:web-push@3.6.7";
 
+import { holiday } from "./holidays.ts";
 type Job = {
+  cutoff: string | null;
   job: string;
   endpoint: string;
   keys: { p256dh: string; auth: string };
@@ -10,6 +12,7 @@ type Job = {
 };
 async function deliver(
   row: Job,
+  ttl: number,
   vapidDetails: { subject: string; publicKey: string; privateKey: string },
 ) {
   try {
@@ -31,7 +34,7 @@ async function deliver(
     const request = webpush.generateRequestDetails(
       { endpoint: row.endpoint, keys: row.keys },
       JSON.stringify({ board, recording, kind }),
-      { vapidDetails, TTL: 900, contentEncoding: "aes128gcm" },
+      { vapidDetails, TTL: ttl, contentEncoding: "aes128gcm" },
     );
     const response = await fetch(url, {
       method: "POST",
@@ -46,7 +49,7 @@ async function deliver(
     return 503;
   }
 }
-export async function dispatch(req: Request) {
+export async function dispatch(req: Request, clock: () => number = Date.now) {
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (
     req.method !== "POST" ||
@@ -76,12 +79,27 @@ export async function dispatch(req: Request) {
     return r;
   }
   const rows: Job[] = await (await rpc("claim_push", {})).json();
+  const eligible = rows.some(
+    (row) => row.cutoff && Date.parse(row.cutoff) > clock(),
+  );
+  const closed = eligible && (await holiday(clock()));
   const sent: string[] = [],
     expired: string[] = [];
   for (let i = 0; i < rows.length; i += 10) {
     await Promise.all(
       rows.slice(i, i + 10).map(async (row) => {
-        const status = await deliver(row, { publicKey, privateKey, subject });
+        const remaining = row.cutoff
+          ? Math.floor((Date.parse(row.cutoff) - clock()) / 1000)
+          : 0;
+        if (closed || !Number.isFinite(remaining) || remaining < 1) {
+          sent.push(row.job);
+          return;
+        }
+        const status = await deliver(row, Math.min(remaining, 900), {
+          publicKey,
+          privateKey,
+          subject,
+        });
         if (status === 410 || status === 404) expired.push(row.job);
         else if (status >= 200 && status < 300) sent.push(row.job);
       }),

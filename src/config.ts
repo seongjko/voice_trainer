@@ -19,3 +19,4 @@ export const MARK_RATINGS = {
   tip: "참고",
 } as const;
 export const MARK_PLAYBACK = { min: 1, max: 5, initial: 2 };
+export const PUSH_WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];

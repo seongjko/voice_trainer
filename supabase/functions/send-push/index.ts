@@ -1,2 +1,2 @@
 import { dispatch } from "./dispatch.ts";
-Deno.serve(dispatch);
+Deno.serve((request) => dispatch(request));
