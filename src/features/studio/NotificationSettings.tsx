@@ -1,0 +1,240 @@
+import { useEffect, useState } from "react";
+import { Bell, Settings, X, Share, EllipsisVertical } from "lucide-react";
+import { Dialog } from "../recording/Dialog";
+import { db } from "../../api";
+
+const ios =
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const installed =
+  matchMedia("(display-mode: standalone)").matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone;
+const embedded = /KAKAOTALK|Instagram|FBAN|FBAV|; wv\)/i.test(
+  navigator.userAgent,
+);
+const key = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
+
+function blocker() {
+  if (embedded)
+    return ios
+      ? "Safari에서 열고 홈 화면에 추가해 주세요."
+      : "Chrome에서 다시 열어 주세요.";
+  if (ios && !installed)
+    return "홈 화면에 추가한 뒤 Vocalog 아이콘으로 열어 주세요.";
+  if (
+    !isSecureContext ||
+    !("Notification" in window) ||
+    !("PushManager" in window) ||
+    !("serviceWorker" in navigator)
+  )
+    return "이 브라우저에서는 웹 푸시를 지원하지 않아요. 아래 안내를 확인해 주세요.";
+  if (Notification.permission === "denied")
+    return ios
+      ? "아이폰 설정 → 알림 → Vocalog에서 알림을 허용한 뒤 다시 열어 주세요."
+      : "브라우저의 사이트 설정에서 알림을 허용한 뒤 다시 열어 주세요.";
+  if (!key) return "서버 알림 설정을 준비 중이에요.";
+  return "";
+}
+async function manager() {
+  const registration = await navigator.serviceWorker.getRegistration();
+  if (!registration) throw Error();
+  return registration.pushManager;
+}
+async function sync(
+  operation: "status" | "enable" | "remove",
+  sub: PushSubscription | null,
+) {
+  const { data, error } = await db.rpc("push_device", {
+    operation,
+    address: sub?.endpoint ?? "",
+    credentials: sub?.toJSON().keys ?? {},
+  });
+  if (error) throw error;
+  return data;
+}
+function Guide() {
+  const [apple, choose] = useState(ios);
+  return (
+    <section className="push-guide">
+      <h3>알림 설정 방법</h3>
+      <div className="platforms" role="group" aria-label="기기 선택">
+        <button aria-pressed={!apple} onClick={() => choose(false)}>
+          안드로이드
+        </button>
+        <button aria-pressed={apple} onClick={() => choose(true)}>
+          iOS
+        </button>
+      </div>
+      <ol>
+        {apple ? (
+          <>
+            <li>
+              iOS 16.4 이상에서 <b>Safari</b>로 Vocalog를 열어요. 카카오톡
+              안에서 열었다면 Safari로 이동하세요.
+            </li>
+            <li>
+              <Share /> 공유 → <b>홈 화면에 추가</b> → 추가를 눌러요. ‘웹 앱으로
+              열기’가 보이면 켜 주세요.
+            </li>
+            <li>
+              홈 화면의 <b>Vocalog</b> 아이콘을 눌러 로그인하세요.
+            </li>
+          </>
+        ) : (
+          <>
+            <li>
+              <b>Chrome</b>에서 Vocalog를 열고 로그인하세요. 카카오톡 안에서
+              열었다면 Chrome으로 이동하세요.
+            </li>
+            <li>
+              설치하려면 <EllipsisVertical /> 메뉴 → <b>홈 화면에 추가</b> → 앱
+              설치를 눌러요. 설치 없이도 알림을 받을 수 있어요.
+            </li>
+          </>
+        )}
+        <li>
+          오른쪽 위 <Settings /> <b>설정</b>을 누르세요.
+          <img
+            src="/guide/settings.png"
+            alt="Vocalog 상단 오른쪽에 표시된 톱니바퀴 설정 버튼"
+          />
+        </li>
+        <li>
+          <b>알림 받기</b>를 누르고 기기의 요청에서 <b>허용</b>을 선택하세요.
+          <img
+            src={apple ? "/guide/ios.png" : "/guide/android.png"}
+            alt={
+              (apple ? "iOS 홈 화면 웹 앱" : "안드로이드 Chrome") +
+              "의 Vocalog 알림 받기 버튼 예시"
+            }
+          />
+        </li>
+      </ol>
+      <small>
+        {apple
+          ? "알림이 안 오면 설정 → 알림 → Vocalog와 집중 모드를 확인하세요."
+          : "알림이 안 오면 Chrome의 사이트 설정 → 알림과 휴대폰 설정 → 앱 → Chrome → 알림을 확인하세요."}
+      </small>
+    </section>
+  );
+}
+function Panel({ close, teacher }: { close: () => void; teacher: boolean }) {
+  const [busy, wait] = useState(true),
+    [on, set] = useState(false),
+    [error, warn] = useState("");
+  const blocked = blocker();
+  useEffect(() => {
+    let cancelled = false;
+    async function check() {
+      if (blocked || Notification.permission !== "granted") return;
+      const sub = await (await manager()).getSubscription();
+      if (sub) {
+        const active = await sync("status", sub);
+        if (!cancelled) set(active);
+      }
+    }
+    void check()
+      .catch(() => warn("알림 상태를 확인하지 못했어요. 다시 시도해 주세요."))
+      .finally(() => wait(false));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  async function toggle() {
+    wait(true);
+    warn("");
+    try {
+      if (
+        !on &&
+        Notification.permission !== "granted" &&
+        (await Notification.requestPermission()) !== "granted"
+      ) {
+        warn("기기에서 알림을 허용해야 받을 수 있어요.");
+        return;
+      }
+      const push = await manager();
+      let sub = await push.getSubscription();
+      if (on) {
+        await sync("remove", sub);
+        set(false);
+        await sub?.unsubscribe();
+      } else {
+        if (!sub)
+          sub = await push.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: key!,
+          });
+        set(await sync("enable", sub));
+      }
+    } catch {
+      warn(
+        "알림 설정을 저장하지 못했어요. 인터넷 연결과 알림 권한을 확인하고 다시 시도해 주세요.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <Dialog label="설정" close={close}>
+      <div className="push-settings">
+        <div className="between">
+          <h2>설정</h2>
+          <button className="icon" aria-label="설정 닫기" onClick={close}>
+            <X />
+          </button>
+        </div>
+        <section className="push-card">
+          <h3>
+            <Bell />
+            알림 설정
+          </h3>
+          <p>
+            {teacher
+              ? "새 연습이 공유되거나 학생이 질문을 남기면 알려 드려요."
+              : "선생님이 피드백을 남기면 알려 드려요."}
+          </p>
+          <small>
+            {ios ? "iOS · 홈 화면 앱" : "이 기기"} ·{" "}
+            {on ? "알림 켜짐" : "알림 꺼짐"}
+          </small>
+          {blocked ? (
+            <p role="status">{blocked}</p>
+          ) : (
+            <button
+              type="button"
+              className={on ? "push-disable" : "primary"}
+              disabled={busy}
+              onClick={toggle}
+            >
+              {busy ? "확인 중…" : on ? "알림 끄기" : "알림 받기"}
+            </button>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </section>
+        <Guide />
+      </div>
+    </Dialog>
+  );
+}
+export function NotificationSettings({
+  teacher,
+  disabled,
+}: {
+  teacher: boolean;
+  disabled: boolean;
+}) {
+  const [open, show] = useState(false);
+  return (
+    <>
+      <button
+        title="설정"
+        aria-label="설정"
+        disabled={disabled}
+        onClick={() => show(true)}
+      >
+        <Settings />
+      </button>
+      {open && <Panel teacher={teacher} close={() => show(false)} />}
+    </>
+  );
+}

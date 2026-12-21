@@ -9,6 +9,7 @@ jobs:
     env:
       VITE_SUPABASE_URL: https://studio-fixture.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: fixture
+      VITE_WEB_PUSH_PUBLIC_KEY: fixture
     steps:
       - uses: actions/checkout@v4
         with:

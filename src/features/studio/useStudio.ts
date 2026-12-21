@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { loadPage, markRead, message, operatorProfile } from "../../api";
+import { db, loadPage, markRead, message, operatorProfile } from "../../api";
 import { PAGE_SIZE, POLL_MS } from "../../config";
 import { ListCache, listKey, withReaders } from "./listCache";
 import type { Member, Post, Room, StudioPage } from "../../types/studio";
@@ -220,6 +220,58 @@ export function useStudio({
     drop(undefined);
     selectPost("");
   }, [room.id]);
+  const pendingPush = useRef<{ board: string; recording: string } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    async function follow() {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const board = params.get("board"),
+        recording = params.get("recording");
+      if (!board || !recording || edit) return;
+      history.replaceState(
+        history.state,
+        "",
+        location.pathname + location.search,
+      );
+      const { data, error } = await db.rpc("push_position", {
+        channel: board,
+        recording_id: recording,
+      });
+      if (cancelled) return;
+      if (error || data == null) {
+        warn("녹음이 만료되었거나 이 계정에서 열 수 없어요.");
+        return;
+      }
+      const next = Math.floor(data / PAGE_SIZE);
+      pendingPush.current = { board, recording };
+      cache.clear();
+      skipLoad.current = false;
+      setLoading(true);
+      if (room.id === board && page === next && !waiting && !starred)
+        void run(latestRefresh.current);
+      else {
+        clearPosts();
+        setRoom(board);
+        setPage(next);
+        setStarred(false);
+        setWaiting(false);
+        show(false);
+      }
+    }
+    void follow();
+    window.addEventListener("hashchange", follow);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("hashchange", follow);
+    };
+  }, [edit, room.id, page, waiting, starred]);
+  useEffect(() => {
+    const dest = pendingPush.current;
+    if (loading || !dest || dest.board !== room.id) return;
+    pendingPush.current = null;
+    if (roots.some((p) => p.id === dest.recording)) selectPost(dest.recording);
+    else warn("알림의 녹음을 찾지 못했어요. 게시판에서 확인해 주세요.");
+  }, [snapshot, loading, room.id]);
   useEffect(() => {
     if (!current && edit === "reply") setEdit("");
   }, [current, edit]);

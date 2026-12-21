@@ -236,3 +236,103 @@ header .logo {
     padding: 14px;
   }
 }
+.push-settings {
+  padding: 20px;
+  word-break: keep-all;
+}
+.push-settings h2 {
+  font-size: 23px;
+}
+.push-settings h3 {
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.push-card {
+  margin: 12px 0 24px;
+  background: #f2f7f4;
+  border-radius: 16px;
+  padding: 16px;
+}
+.push-card svg {
+  color: var(--green);
+}
+.push-card p {
+  margin: 8px 0;
+  font-size: 14px;
+}
+.push-card [role="status"] {
+  color: #16644d;
+  font-weight: 600;
+}
+.push-card button {
+  display: flex;
+  width: 100%;
+  margin-top: 12px;
+}
+.push-disable {
+  border: 1px solid var(--line);
+  background: white;
+}
+.platforms {
+  display: flex;
+  border-radius: 12px;
+  background: var(--soft);
+  padding: 4px;
+  margin: 12px 0;
+}
+.platforms button {
+  flex: 1;
+  color: var(--muted);
+}
+.platforms [aria-pressed="true"] {
+  color: var(--ink);
+  background: white;
+  box-shadow: 0 1px 4px #3523111a;
+}
+.push-guide ol {
+  padding-left: 22px;
+  font-size: 14px;
+}
+.push-guide li {
+  padding-left: 3px;
+  margin: 14px 0;
+}
+.push-guide li::marker {
+  color: var(--green);
+  font-weight: 700;
+}
+.push-guide li svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+.push-guide img {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  margin: 10px auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+@media (max-width: 380px) {
+  .account > button:not(.mode-switch) {
+    width: 29px;
+  }
+  .account {
+    min-width: 0;
+  }
+  .account > button:not(.mode-switch) {
+    flex-shrink: 0;
+  }
+  .identity {
+    min-width: 0;
+  }
+  .identity small {
+    white-space: nowrap;
+  }
+  .push-settings {
+    padding: 15px;
+  }
+}

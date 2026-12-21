@@ -22,3 +22,10 @@ npm test가 dist를 127.0.0.1의 4175 포트에 임시로 제공하고 종료한
 - 공개 환경변수와 TEST_SERVICE_KEY를 셸에만 주입하고 python tests/live.py를 실행한다. 임시 Auth 사용자 세 명으로 연결, 비공개 기본값, 명시적 공유, 제3자 차단, 만료와 해제를 검사한다. RUN_UI=1과 APP_URL을 지정하면 브라우저 녹음과 업로드, 게시판 공유, 선생님의 음성 답글과 학생 재생도 확인한다. 정리 중 오류가 나면 해당 실행에서 생성한 임시 계정만 확인한다.
 - 같은 환경에서 APP_URL을 지정하고 node tests/recovery.mjs로 즉시 가입, 비밀번호 복구, 재로그인과 코드 재사용 거부를 확인한다.
 - 실제 모바일 기기에서는 iOS Safari, Android Chrome 각각 마이크 거부와 재허용, 녹음 중단, 파일 선택, 재생, 다운로드, 홈 화면 설치를 확인한다. Chromium 화면 크기 테스트만으로 기기 코덱 호환성을 보장할 수 없다.
+
+## 웹 푸시 검사
+
+- 모의 빌드에서 VITE_WEB_PUSH_PUBLIC_KEY=fixture를 사용하면 tests/notifications.mjs가 모의 PushManager로 허용, 해제, 설치 전 안내, 알림 링크를 검사한다. CAPTURE_GUIDE=1로 해당 테스트를 실행하면 public/guide에 모바일 화면을 다시 캡처한다. 운영 빌드에는 실제 공개 키를 사용한다.
+- 격리된 빈 시험 DB에서 tests/studio-page.sql과 tests/push-queue.sql을 실행한다. 후자는 대기열 선점과 재시도, 삭제 및 구독 만료를 검사한다.
+- deno test --allow-env tests/send-push.ts로 임시 키와 모의 fetch를 사용해 발송 요청을 검사한다. 외부 알림은 보내지 않는다.
+- 실기기에서는 안드로이드 Chrome과 iOS 16.4 이상 홈 화면 앱의 시험 계정으로 각각 알림을 켠 뒤 앱을 닫는다. 별도 시험 기기에서 개인 녹음 저장, 게시판 공유, 질문과 채점을 시도한다. 공유 전 무알림, 수신 대상, 잠금 화면 문구, 탭 시 게시판 및 해당 녹음 열기, 구독 해제 후 무알림을 확인한다.

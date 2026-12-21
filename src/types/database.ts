@@ -486,6 +486,17 @@ export type Database = {
         Returns: Json
       }
       can_upload: { Args: { filename: string }; Returns: boolean }
+      claim_push: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          board: string
+          endpoint: string
+          job: string
+          keys: Json
+          kind: string
+          recording: string
+        }[]
+      }
       compose: {
         Args: {
           channel: string
@@ -565,6 +576,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      finish_push: {
+        Args: { expired: string[]; sent: string[] }
+        Returns: undefined
+      }
       issue: { Args: Record<PropertyKey, never>; Returns: string }
       listed_teacher: { Args: { candidate: string }; Returns: boolean }
       mark_pitch: {
@@ -591,6 +606,14 @@ export type Database = {
       publish_audio: {
         Args: { item: string; waveform: number[] }
         Returns: undefined
+      }
+      push_device: {
+        Args: { address: string; credentials?: Json; operation: string }
+        Returns: boolean
+      }
+      push_position: {
+        Args: { channel: string; recording_id: string }
+        Returns: number
       }
       reserve_recovery: {
         Args: { login_email: string; token: string }

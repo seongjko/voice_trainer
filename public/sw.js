@@ -82,3 +82,32 @@ async function streamAudio(event, path) {
     headers: media,
   });
 }
+
+self.addEventListener("push", (event) => {
+  const data = event.data?.json();
+  const messages = {
+    recording: "새 연습이 올라왔어요.",
+    question: "연습에 새 질문이 도착했어요.",
+    feedback: "선생님의 피드백이 도착했어요.",
+  };
+  if (!data || !Object.hasOwn(messages, data.kind)) return;
+  event.waitUntil(
+    self.registration.showNotification("Vocalog", {
+      body: messages[data.kind],
+      icon: "/192.png",
+      tag: data.recording + "-" + data.kind,
+      data: { board: data.board, recording: data.recording },
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const { board, recording } = event.notification.data;
+  const url = new URL("/", self.location.origin);
+  url.hash =
+    "recording=" +
+    encodeURIComponent(recording) +
+    "&board=" +
+    encodeURIComponent(board);
+  event.waitUntil(self.clients.openWindow(url.href));
+});

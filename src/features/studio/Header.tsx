@@ -1,3 +1,4 @@
+import { NotificationSettings } from "./NotificationSettings";
 import { Connections } from "../connections/Connections";
 import type { StudioModel } from "../studio/useStudio";
 import { UserRound, ArrowLeftRight, GraduationCap, LogOut } from "lucide-react";
@@ -44,6 +45,7 @@ export function Header({ model }: { model: StudioModel }) {
             </div>
           </div>
         )}
+        <NotificationSettings teacher={me.teacher} disabled={busy || !!edit} />
         <Recovery initial={initialCode} />
         <button
           disabled={!!edit}
