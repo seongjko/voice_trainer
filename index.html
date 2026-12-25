@@ -75,24 +75,20 @@
         fill="none"
         stroke-linecap="round"
       >
-        <g id="voice-echo" stroke="#f05235" stroke-width="4">
-          <path d="M84 42v16" style="--beat: 3" />
-          <path d="M73 34v32" style="--beat: 4" opacity=".85" />
-          <path d="M62 44v12" style="--beat: 5" opacity=".75" />
-          <path d="M51 39v22" style="--beat: 6" opacity=".6" />
-          <path d="M40 44v12" style="--beat: 7" opacity=".45" />
-          <path d="M29 47v6" style="--beat: 8" opacity=".35" />
-          <path d="M18 49v2" style="--beat: 9" opacity=".25" />
-          <circle
-            cx="7"
-            cy="50"
-            r="2"
-            fill="#f05235"
-            stroke="none"
-            opacity=".18"
-          />
+        <!-- Each path draws a mirrored pair so both sides share one animation. -->
+        <g stroke="#f05235" stroke-width="4">
+          <path d="M84 42v16 M216 42v16" style="--beat: 3" />
+          <path d="M73 34v32 M227 34v32" style="--beat: 4" opacity=".85" />
+          <path d="M62 44v12 M238 44v12" style="--beat: 5" opacity=".75" />
+          <path d="M51 39v22 M249 39v22" style="--beat: 6" opacity=".6" />
+          <path d="M40 44v12 M260 44v12" style="--beat: 7" opacity=".45" />
+          <path d="M29 47v6 M271 47v6" style="--beat: 8" opacity=".35" />
+          <path d="M18 49v2 M282 49v2" style="--beat: 9" opacity=".25" />
+          <g fill="#f05235" stroke="none" opacity=".18">
+            <circle cx="7" cy="50" r="2" />
+            <circle cx="293" cy="50" r="2" />
+          </g>
         </g>
-        <use href="#voice-echo" transform="translate(300 0) scale(-1 1)" />
         <!-- The five strokes of /icon.svg move independently. -->
         <g transform="translate(100 0)" stroke="white" stroke-width="8">
           <rect width="100" height="100" rx="31" fill="#f05235" stroke="none" />

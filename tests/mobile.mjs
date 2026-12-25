@@ -135,11 +135,27 @@ try {
     assert(Math.abs(logo.x + logo.width / 2 - width / 2) < 1);
     assert(Math.abs(logo.y + logo.height / 2 - 410) < 30);
   }
-  assert(
-    await launch.evaluate(
-      (el) => el.getAnimations({ subtree: true }).length >= 5,
-    ),
-  );
+  // Check the rendered wings independently, including SVG instances.
+  const waveFrames = async (ms) => {
+    await launch.evaluate((el, time) => {
+      for (const animation of el.getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = time;
+      }
+    }, ms);
+    const { x, y, width, height } = await launch.locator("svg").boundingBox();
+    return Promise.all(
+      [0, 0.7].map((offset) =>
+        page.screenshot({
+          clip: { x: x + width * offset, y, width: width * 0.3, height },
+        }),
+      ),
+    );
+  };
+  const rest = await waveFrames(0);
+  const pulse = await waveFrames(800);
+  assert(!rest[0].equals(pulse[0]), "left waveform must move");
+  assert(!rest[1].equals(pulse[1]), "right waveform must move");
   await page.emulateMedia({ reducedMotion: "reduce" });
   assert.equal(
     await launch.evaluate((el) => el.getAnimations({ subtree: true }).length),
