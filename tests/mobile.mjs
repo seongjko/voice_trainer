@@ -112,7 +112,42 @@ try {
   await page
     .context()
     .route("**/functions/v1/vocal-audio**", (route) => route.abort());
-  await page.goto(process.env.APP_URL || "http://127.0.0.1:4175");
+  const launch = page.getByRole("status", { name: "연습실을 열고 있어요" });
+  let startApp;
+  const scriptGate = new Promise((resolve) => {
+    startApp = resolve;
+  });
+  await page.route(
+    "**/assets/index-*.js",
+    async (route) => {
+      await scriptGate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await page.goto(process.env.APP_URL || "http://127.0.0.1:4175", {
+    waitUntil: "commit",
+  });
+  await launch.waitFor();
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 820 });
+    const logo = await launch.locator("svg").boundingBox();
+    assert(Math.abs(logo.x + logo.width / 2 - width / 2) < 1);
+    assert(Math.abs(logo.y + logo.height / 2 - 410) < 30);
+  }
+  assert(
+    await launch.evaluate(
+      (el) => el.getAnimations({ subtree: true }).length >= 5,
+    ),
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(
+    await launch.evaluate((el) => el.getAnimations({ subtree: true }).length),
+    0,
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  startApp();
+  await launch.waitFor({ state: "hidden" });
   await page.locator("[name=email]").fill("fixture@example.com");
   await page.locator("[name=password]").fill("fixture");
   const click = (name) =>
@@ -192,8 +227,23 @@ try {
   );
   await page.getByLabel("별표 추가").first().click();
   await page.getByLabel("별표 해제").waitFor();
+  let openStudio;
+  const sessionGate = new Promise((resolve) => {
+    openStudio = resolve;
+  });
+  await page.route(
+    "**/rest/v1/rpc/board_page**",
+    async (route) => {
+      await sessionGate;
+      await route.fallback();
+    },
+    { times: 1 },
+  );
   await page.reload();
+  await launch.waitFor();
+  openStudio();
   await page.locator(".item").nth(2).waitFor();
+  assert(await launch.isHidden());
   const listCalls = () => calls.filter((x) => x === "board_page").length;
   await page.locator(".pitch-plot").nth(2).waitFor();
   const pitchCalls = () => calls.filter((x) => x === "recording_pitch").length;

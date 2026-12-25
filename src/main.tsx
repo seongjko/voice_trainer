@@ -27,6 +27,7 @@ function App() {
       const { id, user_metadata: m } = s.user;
       if (activeId === id) return;
       activeId = id;
+      set(undefined);
       setTimeout(async () => {
         try {
           if (s.user.email === adminLogin) {
@@ -83,9 +84,7 @@ function App() {
       onMode={set}
       initialCode={code}
     />
-  ) : user === undefined ? (
-    <main>연습실을 열고 있어요…</main>
-  ) : (
+  ) : user === undefined ? null : (
     <Auth />
   );
 }
