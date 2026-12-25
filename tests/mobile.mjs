@@ -109,6 +109,32 @@ try {
   assert.equal(await page.locator(".mode-switch").count(), 0);
   for (const width of [1440, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 820 });
+    const calendar = page.locator(".practice-days");
+    assert.deepEqual(await calendar.locator("strong").allTextContents(), [
+      ..."월화수목금토일",
+    ]);
+    assert(
+      await calendar.evaluate((grid) => {
+        const today = new Date();
+        const columns = [...grid.querySelectorAll("strong")].map(
+          (el) => el.offsetLeft,
+        );
+        const days = [...grid.querySelectorAll("span")];
+        return (
+          new Set(columns).size === 7 &&
+          days.length ===
+            new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate() &&
+          days.every((el) => {
+            const weekday = new Date(
+              today.getFullYear(),
+              today.getMonth(),
+              Number(el.textContent),
+            ).getDay();
+            return el.offsetLeft === columns[(weekday + 6) % 7];
+          })
+        );
+      }),
+    );
     assert(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
