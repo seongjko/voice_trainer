@@ -1,3 +1,4 @@
+import { PracticeMonth } from "./PracticeMonth";
 import { useRef, useState } from "react";
 import {
   LockKeyhole,
@@ -126,6 +127,9 @@ export function RecordingList({ model: m }: { model: StudioModel }) {
           </div>
         )}
       </div>
+      {!m.starred && (home || (me.teacher && !aggregate)) && (
+        <PracticeMonth key={room.id} model={m} />
+      )}
       <div className="feed-tools">
         {home ? (
           <div className="practice-tabs" role="group" aria-label="연습 목록">

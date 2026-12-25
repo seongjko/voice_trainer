@@ -1,0 +1,59 @@
+.practice-month {
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  font-size: 14px;
+}
+.practice-month > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.practice-month b {
+  color: var(--green);
+}
+.practice-days {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 4px;
+  margin: 10px 0 6px;
+}
+.practice-days span {
+  text-align: center;
+  background: #edf0eb;
+  border-radius: 5px;
+  font: 500 12px/26px sans-serif;
+}
+.practice-days [data-level="1"] {
+  background: #c2ead7;
+}
+.practice-days [data-level="2"] {
+  background: #7fd1af;
+}
+.practice-days [data-level="3"] {
+  background: var(--green);
+  color: white;
+}
+.practice-days [data-level="4"] {
+  background: #094638;
+  color: white;
+}
+.practice-days [data-level="future"] {
+  background: transparent;
+  color: var(--muted);
+}
+.practice-days [aria-current] {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.practice-month small {
+  color: var(--muted);
+}
+@media (max-width: 550px) {
+  .practice-days {
+    grid-template-columns: repeat(8, 1fr);
+  }
+}

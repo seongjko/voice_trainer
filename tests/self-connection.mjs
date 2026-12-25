@@ -128,6 +128,7 @@ try {
   await click("수락");
   await click("닫기");
   await click("어드민 학생");
+  await page.getByText(/월 공유 연습 현황/).waitFor();
   assert.equal(await page.locator(".request-count").count(), 0);
   assert.equal(await page.locator(".request-icon").innerText(), "");
   data.posts.push({

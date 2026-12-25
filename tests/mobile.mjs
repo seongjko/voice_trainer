@@ -101,6 +101,7 @@ try {
     page.getByRole("button", { name, exact: true }).click();
   await click("로그인");
   await page.locator(".item").first().waitFor();
+  await page.locator(".practice-days [aria-current=date]").waitFor();
   assert.deepEqual(
     calls.filter((x) => x !== "recording_pitch"),
     ["board_page"],
