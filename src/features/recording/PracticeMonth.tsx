@@ -1,15 +1,15 @@
 import { useEffect, useState, useRef, useId } from "react";
 import { Info } from "lucide-react";
 import { db } from "../../api";
-import { PUSH_WEEKDAYS as weekdays } from "../../config";
 import type { StudioModel } from "../studio/useStudio";
 import "./practiceMonth.css";
 
+const weekdays = [..."일월화수목금토"];
 const seoul = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
 
 export function PracticeMonth({ model: m }: { model: StudioModel }) {
   const [year, month, today] = seoul.format(new Date()).split("-").map(Number);
-  const firstColumn = (new Date(year, month - 1, 1).getDay() + 6) % 7;
+  const firstColumn = new Date(year, month - 1, 1).getDay();
   const [counts, setCounts] = useState<number[] | null>();
   const [open, setOpen] = useState(false);
   const help = useRef<HTMLDivElement>(null);

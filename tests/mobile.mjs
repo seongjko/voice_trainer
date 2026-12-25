@@ -124,7 +124,7 @@ try {
     await page.setViewportSize({ width, height: 820 });
     const calendar = page.locator(".practice-days");
     assert.deepEqual(await calendar.locator("strong").allTextContents(), [
-      ..."월화수목금토일",
+      ..."일월화수목금토",
     ]);
     assert(
       await calendar.evaluate((grid) => {
@@ -145,7 +145,7 @@ try {
               today.getMonth(),
               Number(el.textContent),
             ).getDay();
-            return el.offsetLeft === columns[(weekday + 6) % 7];
+            return el.offsetLeft === columns[weekday];
           })
         );
       }),

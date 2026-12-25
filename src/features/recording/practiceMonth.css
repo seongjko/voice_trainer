@@ -95,10 +95,10 @@
   color: var(--muted);
   padding-bottom: 3px;
 }
-.practice-days strong:nth-child(6) {
+.practice-days strong:nth-child(7) {
   color: #3566a2;
 }
-.practice-days strong:nth-child(7) {
+.practice-days strong:nth-child(1) {
   color: var(--hot);
 }
 .practice-key {
