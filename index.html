@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#faf9f6" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg?v=2" />
+    <title>Vocalog · 보컬 연습실</title>
+    <style>
+      /* Keep the same animation running through script loading and session lookup. */
+      #root:not(:empty) + .launch {
+        display: none;
+      }
+      .launch {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 18px;
+        background: #f8f7f4;
+        color: #1f1e1a;
+        font:
+          bold 29px/1 Arial,
+          sans-serif;
+        letter-spacing: -1.6px;
+      }
+      .launch svg {
+        width: min(80vw, 282px);
+        height: auto;
+        overflow: visible;
+      }
+      .launch rect {
+        filter: drop-shadow(0 9px 13px #d7432429);
+      }
+      .launch path {
+        transform-box: fill-box;
+        transform-origin: center;
+        vector-effect: non-scaling-stroke;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .launch path {
+          animation: vocal-wave 1.65s ease-in-out infinite;
+          animation-delay: calc(var(--beat) * 75ms - 1.65s);
+        }
+        @keyframes vocal-wave {
+          0%,
+          84%,
+          100% {
+            transform: scaleY(1);
+          }
+          14% {
+            transform: scaleY(0.4);
+          }
+          29% {
+            transform: scaleY(var(--peak, 1.55));
+          }
+          47% {
+            transform: scaleY(0.32);
+          }
+          63% {
+            transform: scaleY(var(--echo, 1.15));
+          }
+        }
+      }
+    </style>
+  </head>
+  <body style="margin: 0">
+    <div id="root"></div>
+    <div class="launch" role="status" aria-label="연습실을 열고 있어요">
+      <svg
+        viewBox="0 0 300 100"
+        aria-hidden="true"
+        fill="none"
+        stroke-linecap="round"
+      >
+        <!-- Each path draws a mirrored pair so both sides share one animation. -->
+        <g stroke="#f05235" stroke-width="4">
+          <path d="M84 42v16 M216 42v16" style="--beat: 3" />
+          <path d="M73 34v32 M227 34v32" style="--beat: 4" opacity=".85" />
+          <path d="M62 44v12 M238 44v12" style="--beat: 5" opacity=".75" />
+          <path d="M51 39v22 M249 39v22" style="--beat: 6" opacity=".6" />
+          <path d="M40 44v12 M260 44v12" style="--beat: 7" opacity=".45" />
+          <path d="M29 47v6 M271 47v6" style="--beat: 8" opacity=".35" />
+          <path d="M18 49v2 M282 49v2" style="--beat: 9" opacity=".25" />
+          <g fill="#f05235" stroke="none" opacity=".18">
+            <circle cx="7" cy="50" r="2" />
+            <circle cx="293" cy="50" r="2" />
+          </g>
+        </g>
+        <!-- The five strokes of /icon.svg move independently. -->
+        <g transform="translate(100 0)" stroke="white" stroke-width="8">
+          <rect width="100" height="100" rx="31" fill="#f05235" stroke="none" />
+          <path d="M20 47v8" style="--beat: 2; --peak: 3.6; --echo: 2" />
+          <path d="M35 32v38" style="--beat: 1; --peak: 1.45" />
+          <path d="M50 19v62" style="--beat: 0; --peak: 1.07; --echo: 0.8" />
+          <path d="M65 35v30" style="--beat: 1; --echo: 1.6" />
+          <path d="M80 44v12" style="--beat: 2; --peak: 2; --echo: 2.4" />
+        </g>
+      </svg>
+      Vocalog
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,119 @@
+.practice-month {
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  font-size: 14px;
+}
+.practice-heading {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.practice-heading button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: 0;
+  color: #838781;
+  padding: 0;
+}
+.practice-heading button[aria-expanded="true"] {
+  color: var(--green);
+}
+.practice-hint {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 3;
+  padding: 13px 16px;
+  background: #263730;
+  color: white;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  word-break: keep-all;
+}
+.practice-hint strong {
+  display: block;
+  margin-bottom: 3px;
+}
+.practice-heading button[aria-expanded="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: -10px;
+  width: 12px;
+  height: 12px;
+  background: #263730;
+  transform: rotate(45deg);
+}
+.practice-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 8px 0 0;
+}
+.practice-days span {
+  text-align: center;
+  background: #edf0eb;
+  border-radius: 5px;
+  font: 600 13px/32px sans-serif;
+}
+.practice-month [data-level="1"] {
+  background: #c2ead7;
+}
+.practice-month [data-level="2"] {
+  background: #7fd1af;
+}
+.practice-month [data-level="3"] {
+  background: var(--green);
+  color: white;
+}
+.practice-month [data-level="4"] {
+  background: #094638;
+  color: white;
+}
+.practice-month [data-level="future"] {
+  background: #fafaf9;
+  box-shadow: inset 0 0 0 1px #f0efec;
+  color: var(--muted);
+}
+.practice-days [aria-current] {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.practice-month small {
+  color: var(--muted);
+}
+
+.practice-days strong {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  padding-bottom: 3px;
+}
+.practice-days strong:nth-child(7) {
+  color: #3566a2;
+}
+.practice-days strong:nth-child(1) {
+  color: var(--hot);
+}
+.practice-key {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.practice-key i {
+  width: 12px;
+  height: 12px;
+  box-shadow: inset 0 0 0 1px #ffffff50;
+  border-radius: 3px;
+}
+.practice-key [data-level="0"] {
+  background: #edf0eb;
+}

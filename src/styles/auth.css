@@ -1,0 +1,182 @@
+.auth {
+  display: grid;
+  grid-template-columns: 53% 1fr;
+  min-height: 100dvh;
+  background: white;
+}
+.cover {
+  background: #f6efe0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(34px, 6vh, 80px) 5.6vw 3vh;
+}
+.headline {
+  margin-top: clamp(55px, 9vh, 135px);
+  margin-bottom: 18px;
+}
+.headline h1 {
+  font-size: clamp(36px, 4.05vw, 72px);
+  letter-spacing: -0.074em;
+  line-height: 1.24;
+  font-weight: 800;
+  word-break: keep-all;
+}
+.headline span {
+  color: var(--accent);
+}
+.headline p {
+  margin-top: 18px;
+  color: #665f52;
+  font-size: clamp(15px, 1.25vw, 20px);
+}
+.mic {
+  width: 108%;
+  max-width: 760px;
+  align-self: center;
+  margin: auto 0;
+  max-height: 52vh;
+  object-fit: contain;
+}
+.entry {
+  display: grid;
+  place-items: center;
+  padding: 48px 32px;
+}
+.entry form {
+  width: min(100%, 388px);
+}
+.mini {
+  display: none;
+}
+.entry h2 {
+  font-size: 34px;
+}
+.entry p {
+  color: var(--muted);
+  margin: 9px 0 32px;
+  font-size: 16px;
+}
+.entry p[role="alert"] {
+  color: var(--hot);
+  margin: 10px 0;
+  font-size: 14px;
+}
+.entry label {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+  margin: 20px 0 0;
+}
+.entry label > input,
+.entry .field {
+  margin-top: 8px;
+}
+.entry .field button {
+  width: 32px;
+  margin-right: -6px;
+}
+.entry .between {
+  margin: 3px 0 13px;
+  gap: 0;
+}
+.entry .keyboard {
+  font-weight: 500;
+  font-size: 13px;
+}
+.entry .row {
+  background: var(--soft);
+  border-radius: 13px;
+  padding: 4px;
+}
+.entry .row button {
+  flex: 1;
+  min-height: 42px;
+}
+.entry footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.entry footer button {
+  color: var(--hot);
+  font-weight: 700;
+}
+.entry button.full {
+  min-height: 54px;
+  font-size: 17px;
+  gap: 10px;
+  margin-top: 14px;
+}
+.entry button.full + .link {
+  margin: 12px auto;
+  display: flex;
+}
+@media (max-width: 800px) {
+  .auth {
+    display: block;
+    background: linear-gradient(#f6efe0 0 185px, white 185px);
+  }
+  .cover {
+    display: none;
+  }
+  .entry {
+    display: block;
+    padding: 0 6vw 42px;
+  }
+  .entry form {
+    margin: auto;
+    width: min(100%, 440px);
+  }
+  .mini {
+    display: flex;
+    height: 185px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 36px;
+  }
+  .mini > img {
+    width: 60%;
+    max-height: 166px;
+    margin-right: -4%;
+  }
+  .mini .logo {
+    font-size: 25px;
+    gap: 6px;
+  }
+  .mini .logo img {
+    width: 31px;
+    height: 31px;
+  }
+  .entry h2 {
+    font-size: 29px;
+  }
+  .entry p {
+    font-size: 15px;
+    margin-bottom: 22px;
+  }
+  .entry label {
+    margin-top: 16px;
+  }
+  .entry .link {
+    font-size: 13px;
+  }
+}
+@media (max-width: 355px), (max-height: 720px) and (max-width: 800px) {
+  .mini {
+    height: 125px;
+    margin-bottom: 22px;
+  }
+  .mini > img {
+    max-height: 115px;
+  }
+  .auth {
+    background: linear-gradient(#f6efe0 0 125px, white 125px);
+  }
+  .entry footer {
+    margin-top: 14px;
+  }
+}

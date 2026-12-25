@@ -1,0 +1,8 @@
+[functions.vocal-audio]
+verify_jwt = false
+
+[functions.recover-practice]
+verify_jwt = false
+
+[functions.send-push]
+verify_jwt = false

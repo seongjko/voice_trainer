@@ -1,0 +1,38 @@
+{
+  "name": "voice_trainer",
+  "version": "1.0.0",
+  "description": "보이스 트레이너",
+  "main": "index.js",
+  "scripts": {
+    "test": "node tests/browser.mjs",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "check": "tsc"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seongjko/voice_trainer.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/seongjko/voice_trainer/issues"
+  },
+  "homepage": "https://github.com/seongjko/voice_trainer#readme",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}
