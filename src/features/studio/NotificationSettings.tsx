@@ -161,7 +161,7 @@ function Panel({
   recover: () => void;
 }) {
   const [busy, wait] = useState(true),
-    [on, set] = useState(false),
+    [on, set] = useState<boolean | null>(null),
     [error, warn] = useState("");
   const [leaving, setLeaving] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
@@ -177,22 +177,25 @@ function Panel({
     }
   }
   const blocked = blocker();
-  useEffect(() => {
-    let cancelled = false;
-    async function check() {
-      if (blocked || Notification.permission !== "granted") return;
-      const sub = await (await manager()).getSubscription();
-      if (sub) {
-        const active = await sync("status", sub);
-        if (!cancelled) set(active);
+  async function check() {
+    wait(true);
+    warn("");
+    try {
+      if (blocked || Notification.permission !== "granted") {
+        set(false);
+        return;
       }
+      const sub = await (await manager()).getSubscription();
+      set(sub ? await sync("status", sub) : false);
+    } catch {
+      set(null);
+      warn("알림 상태를 확인하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      wait(false);
     }
-    void check()
-      .catch(() => warn("알림 상태를 확인하지 못했어요. 다시 시도해 주세요."))
-      .finally(() => wait(false));
-    return () => {
-      cancelled = true;
-    };
+  }
+  useEffect(() => {
+    void check();
   }, []);
   async function toggle() {
     wait(true);
@@ -221,6 +224,7 @@ function Panel({
         set(await sync("enable", sub));
       }
     } catch {
+      set(null);
       warn(
         "알림 설정을 저장하지 못했어요. 인터넷 연결과 알림 권한을 확인하고 다시 시도해 주세요.",
       );
@@ -249,7 +253,17 @@ function Panel({
           </p>
           <small>
             {ios ? "iOS · 홈 화면 앱" : "이 기기"} ·{" "}
-            {on ? "알림 켜짐" : "알림 꺼짐"}
+            {blocked
+              ? "알림 사용 불가"
+              : busy
+                ? on === null
+                  ? "알림 확인 중…"
+                  : "알림 변경 중…"
+                : on === null
+                  ? "알림 상태 확인 필요"
+                  : on
+                    ? "알림 켜짐"
+                    : "알림 꺼짐"}
           </small>
           {blocked ? (
             <p role="status">{blocked}</p>
@@ -258,9 +272,17 @@ function Panel({
               type="button"
               className={on ? "push-disable" : "primary"}
               disabled={busy}
-              onClick={toggle}
+              onClick={on === null ? check : toggle}
             >
-              {busy ? "확인 중…" : on ? "알림 끄기" : "알림 받기"}
+              {busy
+                ? on === null
+                  ? "확인 중…"
+                  : "저장 중…"
+                : on === null
+                  ? "다시 확인"
+                  : on
+                    ? "알림 끄기"
+                    : "알림 받기"}
             </button>
           )}
           {error && <p role="alert">{error}</p>}
@@ -275,7 +297,9 @@ function Panel({
           <LogOut />
           {leaving ? "로그아웃 중…" : "로그아웃"}
         </button>
-        {logoutFailed && <p role="alert">로그아웃하지 못했어요. 다시 시도해 주세요.</p>}
+        {logoutFailed && (
+          <p role="alert">로그아웃하지 못했어요. 다시 시도해 주세요.</p>
+        )}
         <Guide />
       </div>
     </Dialog>

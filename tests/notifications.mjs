@@ -53,6 +53,7 @@ try {
       path: "practice.wav",
       seconds: 10,
     };
+    let failStatus = false;
     let enabled = false,
       schedule;
     await page.route("**/auth/v1/token**", (r) =>
@@ -88,6 +89,8 @@ try {
       if (key === "push_device") {
         const { operation, address } = req.postDataJSON();
         assert.equal(address, "https://web.push.apple.com/fixture");
+        if (operation === "status" && failStatus)
+          return r.fulfill({ status: 400, json: { message: "fixture" } });
         if (operation !== "status") enabled = operation === "enable";
         return r.fulfill({ json: enabled });
       }
@@ -98,10 +101,19 @@ try {
     });
     await page.addInitScript((installed) => {
       Object.defineProperty(navigator, "standalone", { value: installed });
-      let subscription = null;
+      const subscription = {
+        endpoint: "https://web.push.apple.com/fixture",
+        toJSON() {
+          return { keys: { auth: "key", p256dh: "public" } };
+        },
+        async unsubscribe() {
+          sessionStorage.removeItem("pushActive");
+          return true;
+        },
+      };
       Object.defineProperty(window, "Notification", {
         value: {
-          permission: "default",
+          permission: sessionStorage.pushActive ? "granted" : "default",
           async requestPermission() {
             this.permission = "granted";
             return this.permission;
@@ -114,21 +126,13 @@ try {
         {
           get: () => ({
             async getSubscription() {
-              return subscription;
+              return sessionStorage.pushActive ? subscription : null;
             },
             async subscribe(options) {
               if (!options.userVisibleOnly || !options.applicationServerKey)
                 throw Error();
-              return (subscription = {
-                endpoint: "https://web.push.apple.com/fixture",
-                toJSON() {
-                  return { keys: { auth: "key", p256dh: "public" } };
-                },
-                async unsubscribe() {
-                  subscription = null;
-                  return true;
-                },
-              });
+              sessionStorage.pushActive = "yes";
+              return subscription;
             },
           }),
         },
@@ -148,7 +152,10 @@ try {
       await page
         .locator("header")
         .screenshot({ path: "public/guide/settings.png" });
-    assert.equal(await page.getByRole("button", { name: "로그아웃" }).count(), 0);
+    assert.equal(
+      await page.getByRole("button", { name: "로그아웃" }).count(),
+      0,
+    );
     await click("설정");
     const dialog = page.getByRole("dialog");
     await dialog
@@ -256,6 +263,23 @@ try {
     assert(enabled);
     await click("설정 닫기");
     await click("설정");
+    await dialog.getByText(/알림 켜짐/).waitFor();
+    await click("설정 닫기");
+    await page.reload();
+    await page.locator("header").waitFor();
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await click("설정");
+    await dialog.getByText(/알림 켜짐/).waitFor();
+    await click("설정 닫기");
+    failStatus = true;
+    await click("설정");
+    await dialog.getByText(/알림 상태 확인 필요/).waitFor();
+    assert.doesNotMatch(await dialog.innerText(), /알림 꺼짐/);
+    failStatus = false;
+    await click("다시 확인");
+    await dialog.getByText(/알림 켜짐/).waitFor();
     await dialog.getByText(/10:30 – 17:00/).click();
     assert.equal(await dialog.getByLabel("종료 시간").inputValue(), "17:00");
     await click("기본값 복원");
