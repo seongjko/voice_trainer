@@ -640,6 +640,13 @@ export type Database = {
         Returns: undefined
       }
       practice_actor: { Args: Record<PropertyKey, never>; Returns: string }
+      practice_month: {
+        Args: { selected: string }
+        Returns: {
+          day_number: number
+          recordings: number
+        }[]
+      }
       publish_audio: {
         Args: { item: string; waveform: number[] }
         Returns: undefined

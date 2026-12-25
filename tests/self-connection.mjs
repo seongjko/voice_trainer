@@ -50,6 +50,7 @@ try {
       data.pairs = [pair];
       return r.fulfill({ status: 204 });
     }
+    if (key === "practice_month") return r.fulfill({ json: [] });
     if (key === "board_page") {
       lists++;
       return r.fulfill({ json: studioPage(data, active, req.postDataJSON()) });

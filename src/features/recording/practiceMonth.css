@@ -6,20 +6,55 @@
   background: white;
   font-size: 14px;
 }
-.practice-month > div:first-child {
+.practice-heading {
   display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  position: relative;
 }
-.practice-month b {
+.practice-heading button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: 0;
+  color: #838781;
+  padding: 0;
+}
+.practice-heading button[aria-expanded="true"] {
   color: var(--green);
+}
+.practice-hint {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 3;
+  padding: 13px 16px;
+  background: #263730;
+  color: white;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  word-break: keep-all;
+}
+.practice-hint strong {
+  display: block;
+  margin-bottom: 3px;
+}
+.practice-heading button[aria-expanded="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: -10px;
+  width: 12px;
+  height: 12px;
+  background: #263730;
+  transform: rotate(45deg);
 }
 .practice-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
-  margin: 12px 0 10px;
+  margin: 8px 0 0;
 }
 .practice-days span {
   text-align: center;
@@ -68,18 +103,15 @@
 }
 .practice-key {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px;
-}
-.practice-key small {
-  display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 12px;
 }
 .practice-key i {
   width: 12px;
   height: 12px;
+  box-shadow: inset 0 0 0 1px #ffffff50;
   border-radius: 3px;
 }
 .practice-key [data-level="0"] {

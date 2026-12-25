@@ -36,6 +36,8 @@ try {
     saves = 0;
   await page.route("**/rest/v1/**", async (route) => {
     const table = new URL(route.request().url()).pathname.split("/").pop();
+    if (table === "practice_month")
+      return route.fulfill({ json: [{ day_number: 1, recordings: 4 }] });
     calls.push(table);
     if (table === "recording_pitch") {
       if (route.request().method() === "POST") {
@@ -102,6 +104,17 @@ try {
   await click("로그인");
   await page.locator(".item").first().waitFor();
   await page.locator(".practice-days [aria-current=date]").waitFor();
+  assert.equal(
+    await page
+      .locator(".practice-days span")
+      .first()
+      .getAttribute("data-level"),
+    "4",
+  );
+  await click("연습 현황 안내");
+  await page.getByText(/초록색이 진해져요/).waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".practice-hint").count(), 0);
   assert.deepEqual(
     calls.filter((x) => x !== "recording_pitch"),
     ["board_page"],
@@ -115,7 +128,9 @@ try {
     ]);
     assert(
       await calendar.evaluate((grid) => {
-        const today = new Date();
+        const today = new Date(
+          new Date().toLocaleString("en-US", { timeZone: "Asia/Seoul" }),
+        );
         const columns = [...grid.querySelectorAll("strong")].map(
           (el) => el.offsetLeft,
         );
