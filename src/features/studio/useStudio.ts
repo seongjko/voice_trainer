@@ -1,3 +1,4 @@
+import { PageAudio } from "../../services/pageAudio";
 import { useState, useRef, useEffect } from "react";
 import { db, loadPage, markRead, message, operatorProfile } from "../../api";
 import { PAGE_SIZE, POLL_MS } from "../../config";
@@ -33,6 +34,7 @@ export function useStudio({
   const [choice, choose] = useState("");
   const [busy, wait] = useState(false);
   const [initial, drop] = useState<File>();
+  const [pageAudio] = useState(() => new PageAudio());
   const [cache] = useState(() => {
     const cache = new ListCache();
     if (initialPage)
@@ -210,11 +212,13 @@ export function useStudio({
     };
     const timer = setInterval(load, POLL_MS);
     document.addEventListener("visibilitychange", load);
+    document.addEventListener("visibilitychange", pageAudio.visibility);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", load);
+      document.removeEventListener("visibilitychange", pageAudio.visibility);
     };
-  }, [cache]);
+  }, [cache, pageAudio]);
   useEffect(() => {
     setEdit("");
     drop(undefined);
@@ -332,6 +336,8 @@ export function useStudio({
     unread,
     unreadRooms,
     preview,
+    pitches: cache.pitches,
+    pageAudio,
     roots,
     threads,
     current,

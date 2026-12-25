@@ -72,7 +72,9 @@ function Reply({ model: m, post: p }: Props) {
         </small>
       )}
       {p.body && <p>{p.body}</p>}
-      {p.path && <Remote post={p} onListen={() => m.acknowledge([p])} />}
+      {p.path && (
+        <Remote post={p} model={m} onListen={() => m.acknowledge([p])} />
+      )}
       <div className="receipt">
         {own && !note && <ReadStatus studio={m} post={p} />}
         <Remaining post={p} />

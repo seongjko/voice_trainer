@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Download, Pause, Play } from "lucide-react";
-import { download, streamRecording } from "../../services/audio";
+import { streamRecording } from "../../services/audio";
 import type { Post } from "../../types/studio";
 import { PitchView, usePitch } from "./PitchView";
 import type { StudioModel } from "../studio/useStudio";
@@ -28,8 +28,11 @@ export function Player({ blob, name }: { blob: Blob; name: string }) {
   );
 }
 
-export async function saveAudio(post: Post) {
-  const blob = await download(post.id);
+export async function saveAudio(
+  post: Post,
+  pageAudio: StudioModel["pageAudio"],
+) {
+  const blob = await pageAudio.file(post.id);
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -44,7 +47,7 @@ export function Remote({
   disabled = false,
 }: {
   post: Post;
-  model?: StudioModel;
+  model: StudioModel;
   onListen: () => void;
   disabled?: boolean;
 }) {
@@ -53,7 +56,14 @@ export function Remote({
     [playing, play] = useState(false),
     [position, seek] = useState(0);
   const [error, warn] = useState("");
-  const pitch = usePitch(post.id, disabled);
+  const { pageAudio } = model;
+  const pitch = usePitch(post.id, disabled, model.pitches, pageAudio);
+  useEffect(() => {
+    if (!disabled) return pageAudio.register(post);
+  }, [post.id, post.expires, disabled, pageAudio]);
+  useEffect(() => {
+    if (!disabled) pageAudio.update(post.id, pitch.ready, pitch.visible);
+  }, [pageAudio, post.id, post.expires, disabled, pitch.ready, pitch.visible]);
   const [plot, setPlot] = useState<HTMLDivElement | null>(null);
   const stopAt = useRef<number | undefined>(undefined);
   const duration = post.seconds || 0;
@@ -79,13 +89,21 @@ export function Remote({
   const dispose = useRef<() => void>(undefined);
   useEffect(() => {
     const element = audio.current!;
-    return () => {
+    function release() {
       element.pause();
       dispose.current?.();
+      dispose.current = undefined;
       element.removeAttribute("src");
       element.load();
+    }
+    const timer = post.expires
+      ? window.setTimeout(release, Date.parse(post.expires) - Date.now())
+      : undefined;
+    return () => {
+      clearTimeout(timer);
+      release();
     };
-  }, []);
+  }, [post.id, post.expires]);
   function playbackError(el: HTMLAudioElement) {
     if (!el.error) return;
     dispose.current?.();
@@ -112,16 +130,22 @@ export function Remote({
       el.pause();
       return;
     }
+    if (post.expires && Date.parse(post.expires) <= Date.now()) {
+      warn("녹음 보관 기간이 지났어요.");
+      return;
+    }
     warn("");
     wait(true);
     try {
       if (!el.src) {
-        const stream = streamRecording(post.id);
+        const cached = pageAudio.cached(post.id);
+        const stream = !cached && streamRecording(post.id);
         if (stream) {
+          pageAudio.streaming(post.id);
           dispose.current = stream.dispose;
           el.src = stream.url;
         } else {
-          const file = await download(post.id);
+          const file = cached ?? (await pageAudio.file(post.id));
           if (audio.current !== el) return;
 
           const url = URL.createObjectURL(file);
@@ -228,7 +252,7 @@ export function Remote({
       {pitch.failed && (
         <button onClick={pitch.retry}>음정 다시 불러오기</button>
       )}
-      {model && plot && !disabled && duration > 0 && (
+      {post.kind === "recording" && plot && !disabled && duration > 0 && (
         <PitchMarks
           key={model.boardFor(post)}
           model={model}

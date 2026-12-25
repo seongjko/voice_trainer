@@ -66,6 +66,9 @@ try {
         },
       }),
     );
+    await page
+      .context()
+      .route("**/functions/v1/vocal-audio**", (r) => r.abort());
     await page.route("**/rest/v1/**", (r) => {
       const req = r.request(),
         key = new URL(req.url()).pathname.split("/").pop();
@@ -85,7 +88,9 @@ try {
           ),
         });
       if (key === "recording_pitch")
-        return r.fulfill({ json: [{ cents: [6000, 6200, 6400] }] });
+        return r.fulfill({
+          json: [{ recording: "practice", cents: [6000, 6200, 6400] }],
+        });
       if (key === "push_device") {
         const { operation, address } = req.postDataJSON();
         assert.equal(address, "https://web.push.apple.com/fixture");

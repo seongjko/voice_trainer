@@ -1,6 +1,9 @@
 export const ADMIN_ALIAS = "admin";
 export const ADMIN_EMAIL = "admin@vocalog.invalid";
 export const PAGE_SIZE = 20;
+export const RECENT_PAGES = 6;
+export const AUDIO_PREFETCH_PARALLEL = 2;
+export const AUDIO_PREFETCH_BYTES = 128 * 1024 ** 2;
 export const POLL_MS = 30_000;
 export const DAY_MS = 86_400_000;
 export const RETENTION_DAYS = 14;

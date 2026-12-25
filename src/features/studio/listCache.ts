@@ -1,4 +1,5 @@
-import { POLL_MS } from "../../config";
+import { PitchCache } from "../../services/pitch";
+import { POLL_MS, RECENT_PAGES } from "../../config";
 import type { Post, StudioPage } from "../../types/studio";
 
 export function listKey(
@@ -15,10 +16,12 @@ type List = Pick<StudioPage, "posts" | "total">;
 // Only the mounted profile owns these rows. Room membership and the directory
 // always come from the most recent server response.
 export class ListCache {
+  readonly pitches = new PitchCache();
   private rows = new Map<string, List & { until: number }>();
   private pending = new Map<string, Promise<StudioPage>>();
 
   clear() {
+    this.pitches.clear();
     this.rows.clear();
     this.pending.clear();
   }
@@ -26,7 +29,8 @@ export class ListCache {
   remember(key: string, { posts, total }: List) {
     this.rows.delete(key);
     this.rows.set(key, { posts, total, until: Date.now() + POLL_MS });
-    if (this.rows.size > 6) this.rows.delete(this.rows.keys().next().value!);
+    if (this.rows.size > RECENT_PAGES)
+      this.rows.delete(this.rows.keys().next().value!);
   }
 
   read(key: string) {

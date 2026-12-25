@@ -61,7 +61,7 @@ export function PostMenu({
             <button
               onClick={() => {
                 toggle(false);
-                void m.run(() => saveAudio(p));
+                void m.run(() => saveAudio(p, m.pageAudio));
               }}
             >
               <Download />

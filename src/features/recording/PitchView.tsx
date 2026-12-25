@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { download } from "../../services/audio";
+import type { PageAudio } from "../../services/pageAudio";
 import { WAVE_SAMPLE_RATE } from "../../config";
-import { loadPitch, savePitch, type Notes } from "../../services/pitch";
+import { type PitchCache, savePitch, type Notes } from "../../services/pitch";
 import { noteName } from "./pitch";
 
 function graph(notes: Notes) {
@@ -82,7 +82,12 @@ function compute(file: Blob, signal: AbortSignal) {
     });
   });
 }
-export function usePitch(id: string, disabled: boolean) {
+export function usePitch(
+  id: string,
+  disabled: boolean,
+  cache: PitchCache,
+  audio: PageAudio,
+) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, show] = useState(false);
   const [notes, setNotes] = useState<Notes>();
@@ -99,37 +104,46 @@ export function usePitch(id: string, disabled: boolean) {
     return () => observer.disconnect();
   }, [disabled]);
   useEffect(() => {
-    if (!visible || disabled || notes || failed) return;
+    if (disabled || notes || failed || pending) return;
+    let active = true;
+    void cache.get(id).then(
+      (cached) => {
+        if (!active) return;
+        if (cached) setNotes(cached);
+        else setPending(true);
+      },
+      () => {
+        if (active) fail(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [id, disabled, cache, notes, failed, pending]);
+
+  useEffect(() => {
+    if (!visible || disabled || !pending || notes || failed) return;
     const controller = new AbortController();
     const { signal } = controller;
-    async function analyze() {
-      const cached = await loadPitch(id, signal);
+    // Show the other saved charts before fetching a missing chart's source.
+    const painted = new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const task = queue.then(async () => {
+      await painted;
       signal.throwIfAborted();
-      if (cached) {
-        setNotes(cached);
-        return;
-      }
-      setPending(true);
-      const task = queue.then(async () => {
-        signal.throwIfAborted();
-        const file = await download(id, signal);
-        const data = await compute(file, signal);
-        signal.throwIfAborted();
-        setNotes(data);
-        try {
-          await savePitch(id, data);
-        } catch {
-          setUnsaved(true);
-        }
-      });
-      queue = task.catch(() => {});
-      await task;
-    }
-    void analyze().catch(() => {
+      const file = await audio.file(id);
+      signal.throwIfAborted();
+      const data = await compute(file, signal);
+      signal.throwIfAborted();
+      setNotes(data);
+      void savePitch(id, data).catch(() => setUnsaved(true));
+    });
+    queue = task.catch(() => {
       if (!signal.aborted) fail(true);
     });
     return () => controller.abort();
-  }, [id, visible, disabled, notes, failed]);
+  }, [id, visible, disabled, notes, failed, pending, audio]);
   const chart = useMemo(() => notes && graph(notes), [notes]);
   const message = notes
     ? "뚜렷한 음을 찾지 못했어요"
@@ -140,6 +154,8 @@ export function usePitch(id: string, disabled: boolean) {
         : "음정 그래프 불러오는 중…";
   return {
     ref,
+    ready: !!notes || pending || failed,
+    visible,
     chart,
     message,
     notes,

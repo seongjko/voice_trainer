@@ -49,15 +49,28 @@ try {
         saves++;
         return route.fulfill({ status: 201 });
       }
-      if (!testAnalysis || !route.request().url().includes("recording=eq.0"))
-        return route.fulfill({ json: [{ cents: [6000, 6250, 6300, 6100] }] });
-      lookups++;
-      if (pitchRows.size) await lookupGate;
-      const id = new URL(route.request().url()).searchParams
+      const ids = new URL(route.request().url()).searchParams
         .get("recording")
-        .slice(3);
+        .slice(4, -1)
+        .split(",");
+      assert(ids.length <= 20);
+      if (testAnalysis && ids.includes("0")) {
+        lookups++;
+        if (pitchRows.size) await lookupGate;
+      }
       return route.fulfill({
-        json: pitchRows.has(id) ? [pitchRows.get(id)] : [],
+        json: ids.reverse().flatMap((recording) => {
+          if (testAnalysis && recording === "0" && !pitchRows.has(recording))
+            return [];
+          return [
+            {
+              recording,
+              cents: pitchRows.get(recording)?.cents ?? [
+                6000, 6250, 6300, 6100,
+              ],
+            },
+          ];
+        }),
       });
     }
     if (table === "recording_stars") {
@@ -96,6 +109,9 @@ try {
       },
     }),
   );
+  await page
+    .context()
+    .route("**/functions/v1/vocal-audio**", (route) => route.abort());
   await page.goto(process.env.APP_URL || "http://127.0.0.1:4175");
   await page.locator("[name=email]").fill("fixture@example.com");
   await page.locator("[name=password]").fill("fixture");
@@ -179,7 +195,10 @@ try {
   await page.reload();
   await page.locator(".item").nth(2).waitFor();
   const listCalls = () => calls.filter((x) => x === "board_page").length;
-  const beforeTabs = listCalls();
+  await page.locator(".pitch-plot").nth(2).waitFor();
+  const pitchCalls = () => calls.filter((x) => x === "recording_pitch").length;
+  const beforeTabs = listCalls(),
+    beforePitch = pitchCalls();
   let releaseStars;
   const gate = new Promise((resolve) => {
     releaseStars = resolve;
@@ -204,6 +223,8 @@ try {
   await click("연습 기록");
   await page.locator(".post-title:enabled").nth(2).waitFor();
   await click("잘된 연습");
+  await page.locator(".pitch-plot").first().waitFor();
+  assert.equal(pitchCalls(), beforePitch);
   assert.equal(listCalls(), beforeTabs + 1);
   await page.getByLabel("별표 해제").waitFor();
   assert.equal(await page.locator(".item").count(), 1);
@@ -257,13 +278,25 @@ try {
     };
   });
   const ranges = [];
+  const prefetched = [];
+  let releaseAudio;
+  const audioGate = new Promise((resolve) => {
+    releaseAudio = resolve;
+  });
+  let holdAudio = false;
   await page.context().route("**/functions/v1/vocal-audio**", async (route) => {
     const headers = await route.request().allHeaders();
     assert.equal(new URL(route.request().url()).search, "");
     assert.equal(headers["x-region"], "eu-west-1");
-    assert.equal(headers["x-recording-id"], posts[0].id);
+    if (headers["x-recording-id"] !== posts[0].id) {
+      if (!headers.range) prefetched.push(headers["x-recording-id"]);
+      if (headers["x-recording-id"] === "extra16" && !headers.range)
+        return route.fulfill({ body: wav, contentType: "audio/wav" });
+      return route.abort();
+    }
     if (!headers.range) {
       fullDownloads++;
+      if (holdAudio) await audioGate;
       return route.fulfill({ body: wav, contentType: "audio/wav" });
     }
     assert.equal(headers.authorization, "Bearer local");
@@ -291,14 +324,34 @@ try {
   await first.locator(".pitch-plot").waitFor();
   await saved;
   assert.equal(fullDownloads, 1);
+  // A local analysis and playback must use the same downloaded bytes.
+  await first.getByRole("button", { name: "재생", exact: true }).click();
+  await first.getByRole("button", { name: "일시정지", exact: true }).click();
+  assert(
+    (await first.locator("audio").evaluate((el) => el.src)).startsWith("blob:"),
+  );
+  assert.equal(fullDownloads, 1);
+  assert.equal(ranges.length, 0);
+  holdAudio = true;
+  prefetched.length = 0;
   await page.reload();
   await first.getByText("음정 그래프 불러오는 중…").waitFor();
   assert.equal(await first.getByText("음정 분석 중…").count(), 0);
-  resumePitch();
-  await first.locator(".pitch-plot").waitFor();
+  await page.waitForTimeout(150);
   assert.equal(fullDownloads, 1);
+  assert.deepEqual(prefetched, []);
+  const offscreen = page.waitForRequest(
+    (r) =>
+      r.url().includes("vocal-audio") && r.headers()["x-recording-id"] === "2",
+  );
+  resumePitch();
+  await page.locator(".pitch-plot").nth(2).waitFor();
+  await offscreen;
   assert.equal(saves, 1);
   assert.equal(lookups, 2);
+  assert.equal(fullDownloads, 2);
+  assert.equal(ranges.length, 0);
+  assert.equal(await first.locator("audio").evaluate((el) => el.paused), true);
   const labels = await first.locator(".pitch-line span").allTextContents();
   assert(labels.includes("도") && labels.includes("도♯"));
   assert.doesNotMatch(await first.innerText(), /최저|최고/);
@@ -340,7 +393,9 @@ try {
   await page.waitForFunction(
     () => document.querySelector(".deck audio").currentTime > 8,
   );
-  assert.equal(ranges[0], 0);
+  assert.equal(ranges.filter((start) => start === 0).length, 1);
+  holdAudio = false;
+  releaseAudio();
   await page.waitForFunction(
     () =>
       parseFloat(document.querySelector(".pitch-playhead").style.left) > 1.6,
@@ -420,7 +475,30 @@ try {
   assert.doesNotMatch(await journals.first().innerText(), /발성 피드백/);
   assert.match(await journals.last().innerText(), /발성 피드백/);
   for (let i = 0; i < 18; i++) posts.push({ ...posts[0], id: "extra" + i });
+  const lastAudio = page.waitForResponse(
+    (r) =>
+      r.url().includes("vocal-audio") &&
+      r.request().headers()["x-recording-id"] === "extra16",
+  );
+  const beforeFullPage = pitchCalls();
+  prefetched.length = 0;
   await click("새로고침");
+  await page.locator(".pitch-plot").nth(19).waitFor();
+  assert.equal(pitchCalls(), beforeFullPage + 1);
+  await (await lastAudio).finished();
+  assert.equal(
+    new Set(prefetched.filter((id) => id.startsWith("extra"))).size,
+    17,
+  );
+  const last = page.locator(".item").nth(19);
+  await last.scrollIntoViewIfNeeded();
+  await last.getByRole("button", { name: "재생", exact: true }).click();
+  await last.getByRole("button", { name: "일시정지", exact: true }).click();
+  assert(
+    (await last.locator("audio").evaluate((el) => el.src)).startsWith("blob:"),
+  );
+  assert.equal(prefetched.filter((id) => id === "extra16").length, 1);
+  assert.equal(pitchCalls(), beforeFullPage + 1);
   await click("다음");
   await page.getByText("2 / 2").waitFor();
   await page.locator(".item").last().waitFor();
@@ -452,6 +530,7 @@ try {
   const cached = page.locator(".post-title").nth(19);
   await cached.waitFor();
   assert(await cached.isDisabled());
+  assert.equal(await page.locator(".pitch-plot").count(), 0);
   resume();
   await page.locator(".post-title:enabled").nth(19).waitFor();
   for (const id of ["A", "B"]) {

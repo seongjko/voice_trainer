@@ -29,6 +29,7 @@ try {
       },
     }),
   );
+  await page.context().route("**/functions/v1/vocal-audio**", (r) => r.abort());
   await page.route("**/rest/v1/**", (r) => {
     const req = r.request(),
       key = new URL(req.url()).pathname.split("/").pop();
@@ -65,7 +66,12 @@ try {
     }
     if (key === "recording_pitch")
       return r.fulfill({
-        json: [{ cents: [6000, 6200, 6300, 6600, 6500, 6200, 6000] }],
+        json: [
+          {
+            recording: "practice",
+            cents: [6000, 6200, 6300, 6600, 6500, 6200, 6000],
+          },
+        ],
       });
     if (key === "mark_pitch") {
       const {
