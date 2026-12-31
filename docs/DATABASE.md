@@ -44,16 +44,36 @@ mark_pitch는 기존 compose와 classify_post의 공유 및 역할 검사를 사
 1. 최초 1회 web-push의 generateVAPIDKeys()로 키 쌍을 생성해 안전하게 보관한다. 재배포 시 같은 키를 사용한다. 비밀 키를 콘솔, 소스, VITE 변수에 넣지 않는다.
 2. Supabase Edge Function에 WEB_PUSH_PUBLIC_KEY, WEB_PUSH_PRIVATE_KEY, WEB_PUSH_SUBJECT를 설정한다. subject는 서비스의 외부 HTTPS 주소를 쓴다. Vault의 vocal_url은 프로젝트 URL이다. 20270101000000_push_dispatch 적용 후 Vault의 vocal_push_dispatch 값을 발송 함수의 WEB_PUSH_DISPATCH 비밀에 등록한다. 이 값은 예약 발송에만 사용한다.
 3. pitch_marks 이후 20261230000000_web_push.sql을 적용하고 send-push 함수를 배포한다. verify_jwt 설정과 별도로 함수가 서버 전용 인증값을 검사한다. Vercel의 VITE_WEB_PUSH_PUBLIC_KEY에 위 공개 키를 지정하고 웹앱을 빌드한다.
-4. vocal_push.devices는 세션에 연결되고 세션 삭제 시 함께 삭제된다. vocal_push.jobs는 알림을 받을 기기가 있을 때만 생성한다. 매분 vocal-web-push 작업이 대기 건이 있을 때만 서버 함수를 호출한다. 한 번에 30건, 2분 간격 최대 4회 시도한다. 생성 후 1시간이 지나면 폐기한다. 404 및 410 응답은 해당 구독을 삭제한다.
+4. vocal_push.devices는 세션에 연결되고 세션 삭제 시 함께 삭제된다. vocal_push.jobs는 알림을 받을 기기가 있을 때만 생성한다. 매분 vocal-web-push 작업이 대기 건이 있을 때만 서버 함수를 호출한다. 한 번에 30건, 2분 간격 최대 4회 시도한다. 수신 대기 중에는 시도 횟수를 소모하지 않는다. 삭제, 만료, 공유 해제 등으로 열 수 없는 항목은 정리한다. 404 및 410 응답은 해당 구독을 삭제한다.
 
 ## 수신 일정
 
 20261230000000_web_push 다음에 20261231000000_push_schedule을 적용하고 send-push와 웹앱을 함께 갱신한다. public.push_schedules는 practice_actor()별 한 행이다. 모든 구독 기기에 같은 일정을 적용한다. weekdays는 월요일 1부터 일요일 7까지이며 starts와 ends는 한국 시간 자정 기준 분이다. 종료 시각 00:00은 해당 날짜가 끝나는 시각인 1440으로 저장한다. 20270102000000_weekly_push 적용 후 매주 반복한다. 구버전 호환을 위해 날짜 열은 남겨 두며 발송 판정에서는 무시한다.
 
-claim_push는 발생 시각에 해당하는 수신 창의 종료 시각을 반환한다. 별도 설정이 없으면 월~금 09:00 이상 18:00 미만이다. 창 밖에서 발생했거나 전송 시점에 이미 창이 끝났으면 발송 없이 대기열에서 제거한다. 푸시 공급자 보관 시간은 남은 시간과 15분 중 짧은 쪽이다.
+20270104000000_defer_push를 적용한 뒤 send-push와 웹앱을 순서대로 갱신한다. 별도 설정이 없으면 월~금 09:00 이상 18:00 미만이다. 매분 ready_jobs와 claim_push가 현재 한국 시간과 최신 수신 설정을 확인한다. 월요일 23시에 공유하면 화요일 09시부터 처리한다. 공휴일이거나 발송 전에 시간이 끝나면 finish_push의 deferred로 선점을 풀고 다음 날부터 다시 확인한다. 푸시 공급자 보관 시간은 남은 시간과 15분 중 짧은 쪽이다.
 
 대한민국 공휴일과 대체공휴일은 우주항공청 월력요항 기반 [holidays-kr](https://github.com/hyunbinseo/holidays-kr) 연도별 JSON을 사용한다. 사용자의 정보는 보내지 않는다. 전송 서버 인스턴스별로 한 시간 캐시하며 조회 실패 시 기존 캐시 또는 2026~2027년 내장 자료를 쓴다. 해당 연도 자료가 전혀 없으면 푸시를 보류하고 대기열 재시도 규칙을 따른다. 임시공휴일은 원본에 반영된 뒤 갱신된다.
 
 ## 월간 연습 현황
 
 practice_month는 한국 시간 기준 이번 달의 게시된 녹음과 만료 집계를 합산한다. 학생은 본인 녹음 전체를, 선생님은 현재 연결된 게시판에 직접 게시되거나 공유된 녹음만 조회한다. 만료 정리 시 archive_practice가 practice_stats.expired에 학생별 및 연결별 날짜와 횟수만 누적한다. 만료 전 직접 삭제한 녹음은 누적하지 않는다. 연결 해제 시 해당 게시판의 집계는 함께 삭제된다. 도입 전에 정리된 녹음은 소급 집계할 수 없다.
+
+### 알림 진단
+
+설정에서 알림을 켠 뒤 테스트 알림 보내기를 누르면 수신 시간과 무관하게 현재 기기로 한 건을 보낸다. 30초 이내 반복 요청은 거절한다. 앱의 성공 안내는 푸시 제공자의 요청 접수를 뜻한다. 기기 표시 여부는 알림 센터와 집중 모드 설정을 확인한다.
+
+운영에서는 아래 읽기 전용 쿼리의 $1에 확인할 회원 UUID를 바인딩한다. 구독 주소, 키, 녹음 내용은 조회하지 않는다.
+
+```sql
+select coalesce(s.weekdays,'{1,2,3,4,5}') as weekdays,
+       coalesce(s.starts,540) as start_minute, coalesce(s.ends,1080) as end_minute,
+       d.id is not null as registered, d.tested_at, j.id as job, j.created, j.due,
+       j.attempts, r.id is not null as ready
+from public.members m left join public.push_schedules s on s.owner=m.id
+left join vocal_push.devices d on d.owner=m.id
+left join vocal_push.jobs j on j.device=d.id
+left join vocal_push.ready_jobs r on r.id=j.id
+where m.id=$1;
+```
+
+cron.job_run_details에서 vocal-web-push 실행을 확인하고 같은 시각의 send-push 로그를 대조한다. 함수 HTTP 204만으로 기기 수신 여부를 판단할 수 없다. push delivery에는 작업 UUID와 제공자 응답 코드, push test에는 응답 코드만 남는다. 400은 주소 검증 실패, 503은 전송 예외도 포함한다. 처리된 작업은 큐에서 사라진다.

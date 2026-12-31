@@ -197,7 +197,42 @@ function Panel({
   useEffect(() => {
     void check();
   }, []);
+  const [testing, setTesting] = useState(false);
+  const [notice, setNotice] = useState("");
+  async function testPush() {
+    setTesting(true);
+    setNotice("");
+    warn("");
+    try {
+      const sub = await (await manager()).getSubscription();
+      if (!sub || Notification.permission !== "granted") {
+        set(false);
+        warn("알림을 다시 켜 주세요.");
+        return;
+      }
+      const response = await db.functions.invoke("send-push?test=1", {
+        body: { endpoint: sub.endpoint, keys: sub.toJSON().keys },
+      });
+      if (response.error) {
+        if (response.error.context?.status === 410) {
+          await sub.unsubscribe();
+          set(false);
+          warn("구독이 만료됐어요. 알림을 다시 켜 주세요.");
+          return;
+        }
+        throw response.error;
+      }
+      setNotice(
+        "테스트 알림을 보냈어요. 도착하지 않으면 기기의 알림 권한과 집중 모드를 확인해 주세요.",
+      );
+    } catch {
+      warn("테스트 알림을 보내지 못했어요. 30초 후 다시 시도해 주세요.");
+    } finally {
+      setTesting(false);
+    }
+  }
   async function toggle() {
+    setNotice("");
     wait(true);
     warn("");
     try {
@@ -271,7 +306,7 @@ function Panel({
             <button
               type="button"
               className={on ? "push-disable" : "primary"}
-              disabled={busy}
+              disabled={busy || testing}
               onClick={on === null ? check : toggle}
             >
               {busy
@@ -285,6 +320,17 @@ function Panel({
                     : "알림 받기"}
             </button>
           )}
+          {on && !blocked && (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || testing}
+              onClick={testPush}
+            >
+              {testing ? "보내는 중…" : "테스트 알림 보내기"}
+            </button>
+          )}
+          {notice && <p role="status">{notice}</p>}
           {error && <p role="alert">{error}</p>}
         </section>
         <PushSchedule />

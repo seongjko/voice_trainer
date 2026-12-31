@@ -614,7 +614,7 @@ export type Database = {
         }
       }
       finish_push: {
-        Args: { expired: string[]; sent: string[] }
+        Args: { deferred?: string[]; expired: string[]; sent: string[] }
         Returns: undefined
       }
       issue: { Args: Record<PropertyKey, never>; Returns: string }

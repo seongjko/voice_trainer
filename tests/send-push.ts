@@ -14,6 +14,9 @@ Deno.test(
     Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "fixture");
     Deno.env.set("SUPABASE_URL", "https://db.invalid");
     Deno.env.set("WEB_PUSH_DISPATCH", "scheduler");
+    Deno.env.set("SUPABASE_ANON_KEY", "anon");
+    let testing = false;
+    let registered = false;
     const original = fetch;
     const rows = [
       "https://fcm.googleapis.com/fcm/send/fixture",
@@ -34,13 +37,24 @@ Deno.test(
       const url = String(input);
       if (url.startsWith("https://raw.githubusercontent.com/"))
         return new Response(null, { status: 503 });
+      if (url.endsWith("push_device")) {
+        const headers = new Headers(init?.headers);
+        assert.equal(headers.get("apikey"), "anon");
+        assert.equal(headers.get("authorization"), "Bearer user");
+        assert.deepEqual(JSON.parse(String(init?.body)), {
+          operation: "test",
+          address: rows[0].endpoint,
+          credentials: keys,
+        });
+        return Response.json(registered);
+      }
       if (url.endsWith("claim_push")) return Response.json(rows);
       if (url.endsWith("finish_push")) {
         result = JSON.parse(String(init?.body));
         return new Response(null, { status: 204 });
       }
       const request = new Request(input, init);
-      assert.equal(request.headers.get("ttl"), "30");
+      assert.equal(request.headers.get("ttl"), testing ? "60" : "30");
       assert.match(request.headers.get("authorization") ?? "", /^vapid /);
       assert.equal(request.headers.get("content-encoding"), "aes128gcm");
       assert((await request.arrayBuffer()).byteLength > 100);
@@ -67,12 +81,39 @@ Deno.test(
         providers.sort(),
         rows.slice(0, 2).map((r) => r.endpoint),
       );
-      assert.deepEqual(result, { sent: ["0"], expired: ["1"] });
+      assert.deepEqual(result, { sent: ["0"], expired: ["1"], deferred: [] });
       rows[0].cutoff = "2026-12-25T18:00:00+09:00";
       await dispatch(req, () => Date.parse("2026-12-25T09:00:00+09:00"));
+      assert.deepEqual(result, {
+        sent: [],
+        expired: [],
+        deferred: ["0", "1", "2"],
+      });
+      result = undefined;
       await dispatch(req, () => Date.parse("2026-12-25T18:00:00+09:00"));
       assert.equal(providers.length, 2);
-      assert.deepEqual(result, { sent: ["0", "1", "2"], expired: [] });
+      assert.deepEqual(result, {
+        sent: [],
+        expired: [],
+        deferred: ["0", "1", "2"],
+      });
+      testing = true;
+      const test = () =>
+        new Request("https://example.com?test=1", {
+          method: "POST",
+          headers: { authorization: "Bearer user" },
+          body: JSON.stringify({ endpoint: rows[0].endpoint, keys }),
+        });
+      assert.equal((await dispatch(test())).status, 403);
+      assert.equal(providers.length, 2);
+      registered = true;
+      assert.equal(
+        (await dispatch(test(), () => Date.parse("2026-12-25T23:00:00+09:00")))
+          .status,
+        204,
+      );
+      assert.equal(providers.length, 3);
+      assert.equal(providers[2], rows[0].endpoint);
     } finally {
       globalThis.fetch = original;
     }

@@ -166,8 +166,8 @@ export function PushSchedule() {
               한국 시간 기준 · 대한민국 공휴일과 대체공휴일은 제외해요.
             </small>
             <small>
-              정한 시간 밖에는 푸시를 보내지 않아요. 앱에서 새 소식을 확인할 수
-              있어요.
+              수신 시간 밖의 알림은 다음 수신 시간이 시작되면 보내요. 테스트
+              알림은 즉시 보내요.
             </small>
             {invalid || error ? (
               <p role="alert">{invalid || error}</p>

@@ -53,6 +53,15 @@ try {
       path: "practice.wav",
       seconds: 10,
     };
+    let failTest = false;
+    await page.route("**/functions/v1/send-push?test=1", (route) => {
+      assert(enabled);
+      assert.equal(
+        route.request().postDataJSON().endpoint,
+        "https://web.push.apple.com/fixture",
+      );
+      return route.fulfill({ status: failTest ? 502 : 204 });
+    });
     let failStatus = false;
     let enabled = false,
       schedule;
@@ -263,9 +272,15 @@ try {
     await dialog
       .locator(".push-hours")
       .screenshot({ path: "/tmp/schedule-" + platform + ".png" });
+    assert.equal(await dialog.getByText("테스트 알림 보내기").count(), 0);
     await click("알림 받기");
     await dialog.getByText("알림 끄기").waitFor();
     assert(enabled);
+    await click("테스트 알림 보내기");
+    await dialog.getByText(/테스트 알림을 보냈어요/).waitFor();
+    failTest = true;
+    await click("테스트 알림 보내기");
+    await dialog.getByText(/테스트 알림을 보내지 못했어요/).waitFor();
     await click("설정 닫기");
     await click("설정");
     await dialog.getByText(/알림 켜짐/).waitFor();
@@ -345,3 +360,11 @@ for (const kind of ["recording", "question", "feedback"]) {
     "https://fixture.invalid/#recording=practice&board=board",
   );
 }
+
+handlers.push({ data: { json: () => ({ kind: "test" }) }, waitUntil() {} });
+assert.match(notification.body, /테스트 알림/);
+handlers.notificationclick({
+  notification: { ...notification, close() {} },
+  waitUntil() {},
+});
+assert.equal(opened, "https://fixture.invalid/");
