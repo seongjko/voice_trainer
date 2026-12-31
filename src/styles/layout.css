@@ -1,0 +1,308 @@
+.studio {
+  width: min(92%, 1136px);
+  display: grid;
+  grid-template-columns: clamp(218px, 20vw, 270px) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 78px);
+  margin: 0 auto;
+  align-items: start;
+  padding: 48px 0 100px;
+}
+aside {
+  position: sticky;
+  top: 30px;
+}
+aside nav {
+  max-height: calc(100dvh - 160px);
+  overflow: auto;
+}
+aside h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  margin: 32px 0 14px;
+  padding-left: 14px;
+}
+aside h4 svg {
+  width: 14px;
+}
+aside small {
+  display: block;
+  line-height: 1.7;
+  padding: 0 14px;
+  word-break: keep-all;
+}
+.policy,
+.mobile-policy {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+  margin: 30px 0 0;
+  padding: 22px 12px;
+  border-top: 1px solid var(--line);
+}
+.policy {
+  display: flex;
+  gap: 10px;
+}
+.policy svg {
+  margin-top: 3px;
+  width: 17px;
+}
+.mobile-policy {
+  display: none;
+}
+.feed {
+  min-width: 0;
+  position: relative;
+}
+.feed-heading,
+.feed-tools,
+.feed-heading p,
+.actions {
+  display: flex;
+  align-items: center;
+}
+.feed-heading {
+  justify-content: space-between;
+  gap: 12px;
+}
+.feed-heading h2 span {
+  color: var(--hot);
+  font-size: 21px;
+  margin-left: 3px;
+  vertical-align: 3px;
+  font-weight: 650;
+}
+.feed-heading p {
+  font-size: 14px;
+  gap: 6px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.feed-heading p svg {
+  width: 15px;
+  height: 16px;
+}
+.actions {
+  gap: 14px;
+  flex-shrink: 0;
+}
+.attach {
+  padding: 0 12px;
+  color: #59554f;
+  font-size: 14px;
+}
+.record {
+  background: var(--accent);
+  color: white;
+  border-radius: 26px;
+  min-height: 48px;
+  gap: 7px;
+  padding: 0 23px;
+  font-size: 16px;
+  box-shadow: 0 4px 12px #be361623;
+}
+.record svg {
+  width: 21px;
+  height: 21px;
+}
+button.record:not(:disabled):hover {
+  background: #de4024;
+  color: white;
+}
+.feed-tools {
+  gap: 12px;
+  margin-top: 25px;
+  border-bottom: 1px solid #dfdcd4;
+}
+.feed-tools strong {
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: -1px;
+  padding: 12px 0;
+}
+.tool-spacer {
+  flex: 1;
+}
+.unlink {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.unlink svg,
+.feed-tools .icon svg {
+  width: 16px;
+}
+.feed-tools .icon {
+  margin-right: -9px;
+}
+.feed.dragging:before {
+  position: fixed;
+  inset: 20px;
+  z-index: 12;
+  content: "여기에 음성 파일을 놓으세요";
+  display: grid;
+  place-items: center;
+  background: #fff5efeb;
+  color: var(--hot);
+  border: 2px dashed var(--accent);
+  border-radius: 24px;
+  font-size: 20px;
+  font-weight: bold;
+  pointer-events: none;
+}
+@media (max-width: 940px) {
+  .studio {
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 25px;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .attach {
+    width: 40px;
+    padding: 0;
+  }
+  .attach span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .studio {
+    width: min(100%, 640px);
+    padding: 0 16px 112px;
+    display: block;
+  }
+  aside {
+    position: static;
+    margin-bottom: 22px;
+  }
+  aside nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow: auto;
+    margin: 0 -16px;
+    padding: 14px 16px;
+    max-height: none;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--line);
+  }
+  aside h4,
+  aside small,
+  .policy {
+    display: none;
+  }
+  .mobile-policy {
+    display: block;
+    text-align: center;
+    border: 0;
+    padding: 0;
+    font-size: 12px;
+  }
+  .feed-heading {
+    gap: 6px;
+  }
+  .feed-heading h2 {
+    font-size: 25px;
+  }
+  .feed-heading h2 span {
+    font-size: 18px;
+    vertical-align: 2px;
+  }
+  .feed-heading p {
+    font-size: 13px;
+    margin-top: 5px;
+    letter-spacing: -0.045em;
+  }
+  .record {
+    position: fixed;
+    z-index: 4;
+    right: max(21px, calc(50% - 295px));
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    border-radius: 50%;
+    width: 62px;
+    height: 62px;
+    padding: 0;
+    box-shadow:
+      0 5px 19px #b73b2840,
+      0 2px 6px #401a101a;
+  }
+  .record svg {
+    width: 27px;
+    height: 27px;
+    stroke-width: 2.1;
+  }
+  .record span {
+    display: none;
+  }
+  .attach {
+    background: white;
+    min-height: 44px;
+    width: 44px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    color: var(--ink);
+  }
+  .attach svg {
+    width: 21px;
+    height: 21px;
+  }
+  .feed-tools {
+    margin-top: 14px;
+  }
+  .feed-tools strong {
+    font-size: 14px;
+    padding: 9px 0;
+  }
+}
+@media (max-width: 365px) {
+  .feed-heading p {
+    font-size: 12px;
+  }
+  .studio {
+    padding-inline: 12px;
+  }
+  aside nav {
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 760px) {
+  aside.solo {
+    display: none;
+  }
+  .solo + .feed {
+    padding-top: 22px;
+  }
+  .record.in-heading {
+    position: static;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    box-shadow: none;
+  }
+  .record.in-heading svg {
+    width: 21px;
+    height: 21px;
+  }
+  .feed-heading p {
+    word-break: keep-all;
+  }
+  .feed-heading:has(.in-heading) .actions {
+    flex-direction: row;
+  }
+}
+@media (hover: hover) {
+  .room-link[aria-pressed="true"]:not(:disabled):hover {
+    color: var(--hot);
+  }
+}
+@media (hover: hover) and (max-width: 760px) {
+  .room-link[aria-pressed="true"]:not(:disabled):hover {
+    color: white;
+  }
+}
